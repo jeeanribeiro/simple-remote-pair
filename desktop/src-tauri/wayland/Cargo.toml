@@ -1,0 +1,18 @@
+[package]
+name = "screeninvite-wayland"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+native-capture = ["dep:pipewire", "dep:xkeysym"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14.3", features = ["remote_desktop", "screencast"] }
+futures-util = "0.3"
+pipewire = { version = "0.10.1", optional = true, features = ["v1_0_0"] }
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+xkeysym = { version = "0.2", optional = true }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = { version = "6.6", default-features = false, features = ["tokio"] }
