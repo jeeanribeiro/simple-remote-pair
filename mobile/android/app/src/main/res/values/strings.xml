@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">ScreenInvite</string>
+    <string name="gesture_service">ScreenInvite assisted gestures</string>
+    <string name="gesture_description">Lets the person you invited send taps and swipes while you share your full screen and explicitly allow control. You can pause or end control at any time from the ScreenInvite notification.</string>
+</resources>
