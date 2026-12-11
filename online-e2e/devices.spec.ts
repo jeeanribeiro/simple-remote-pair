@@ -9,6 +9,7 @@ test('a saved device requires fresh consent and an old link stops working after 
     'Device requests require the Worker.',
   );
   if (!baseURL) throw new Error('Missing Worker origin.');
+  const origin = baseURL;
   const hostContext = await browser.newContext();
   const guestContext = await browser.newContext();
   try {
@@ -32,9 +33,9 @@ test('a saved device requires fresh consent and an old link stops working after 
     const host = await hostContext.newPage();
     const guest = await guestContext.newPage();
     async function makeAvailable() {
-      await host.goto(`${baseURL}/#/online`);
+      await host.goto(`${origin}/#/online`);
       const service = host.getByLabel('ScreenInvite service');
-      if ((await service.inputValue()) !== baseURL) await service.fill(baseURL);
+      if ((await service.inputValue()) !== origin) await service.fill(origin);
       const details = host.locator('details').filter({ hasText: 'My devices' });
       if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
       await host.getByRole('button', { name: 'Make this device available' }).click();
@@ -66,18 +67,18 @@ test('a saved device requires fresh consent and an old link stops working after 
     await guest.getByRole('textbox').fill('Riley');
     await guest.getByRole('button', { name: /join/i }).click();
     await expect(host.getByText('Join request', { exact: true })).toBeVisible();
-    expect(await guest.locator('video').evaluate((video) => video.videoWidth)).toBe(0);
+    const videoWidth = () =>
+      guest.locator('video').evaluate((video) => (video as HTMLVideoElement).videoWidth);
+    expect(await videoWidth()).toBe(0);
     await host.getByRole('button', { name: 'Let in' }).click();
-    await expect
-      .poll(() => guest.locator('video').evaluate((video) => video.videoWidth))
-      .toBeGreaterThan(0);
+    await expect.poll(videoWidth).toBeGreaterThan(0);
     await host.getByRole('button', { name: 'End session' }).click();
 
     await makeAvailable();
     await host.getByRole('button', { name: 'Replace device link' }).click();
     await expect(host.getByText('Available for requests.')).toBeVisible();
     await expect(link).not.toHaveValue(original);
-    await guest.goto(`${baseURL}/#/devices`);
+    await guest.goto(`${origin}/#/devices`);
     await guest.getByRole('button', { name: 'Request Office' }).click();
     await expect(
       guest.getByText('The device is unavailable or this link was replaced.'),

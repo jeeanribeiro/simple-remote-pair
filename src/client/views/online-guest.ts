@@ -223,6 +223,7 @@ export function renderOnlineGuest(
     take.hidden = !available && !input.active;
     take.textContent = input.active ? 'Release control' : 'Take control';
     take.classList.toggle('btn-primary', available && !input.active);
+    take.classList.toggle('btn-ghost', !available || input.active);
     controlState.textContent = input.active
       ? 'You are controlling'
       : available

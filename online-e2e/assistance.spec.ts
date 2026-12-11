@@ -97,7 +97,10 @@ test('an unexpected guest is admitted separately from control over a direct conn
       await expect
         .poll(() => nativeMessages.some((message) => message.t === 'control' && message.enabled))
         .toBe(true);
-      await guest.getByRole('button', { name: 'Take control' }).click();
+      const takeControl = guest.getByRole('button', { name: 'Take control' });
+      await expect(takeControl).toHaveClass(/\bbtn-primary\b/);
+      await expect(takeControl).not.toHaveClass(/\bbtn-ghost\b/);
+      await takeControl.click();
       await guest.getByLabel(/press escape to release control/i).click();
       await expect.poll(() => nativeMessages.some((message) => message.t === 'input')).toBe(true);
       await host.getByRole('button', { name: 'Pause control' }).click();
