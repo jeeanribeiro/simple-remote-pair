@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-type RelayProbeWindow = Window & { screenInviteIceProbe: RTCPeerConnection[] };
+declare global {
+  interface Window {
+    screenInviteIceProbe: RTCPeerConnection[];
+  }
+}
 
 // Opt in with a reachable TURN fixture and disposable credentials. This test
 // drops the first attempt's ICE candidates; the fallback carries actual media
@@ -22,7 +26,7 @@ test('a failed direct attempt switches to a real TURN relay and closes both peer
     for (const context of [hostContext, guestContext]) {
       await context.addInitScript(() => {
         const probe: RTCPeerConnection[] = [];
-        (window as RelayProbeWindow).screenInviteIceProbe = probe;
+        window.screenInviteIceProbe = probe;
         const RealPeerConnection = globalThis.RTCPeerConnection;
         globalThis.RTCPeerConnection = class extends RealPeerConnection {
           constructor(configuration?: RTCConfiguration) {
@@ -79,7 +83,7 @@ test('a failed direct attempt switches to a real TURN relay and closes both peer
       await expect
         .poll(() =>
           page.evaluate(() => {
-            const first = (window as RelayProbeWindow).screenInviteIceProbe[0]?.getConfiguration();
+            const first = window.screenInviteIceProbe[0]?.getConfiguration();
             return (
               first && {
                 policy: first.iceTransportPolicy,
@@ -102,7 +106,7 @@ test('a failed direct attempt switches to a real TURN relay and closes both peer
     for (const page of [host, guest]) {
       expect(
         await page.evaluate(async () => {
-          const [first, second, ...extra] = (window as RelayProbeWindow).screenInviteIceProbe;
+          const [first, second, ...extra] = window.screenInviteIceProbe;
           const stats = await second?.getStats();
           const transport =
             stats &&
@@ -136,9 +140,7 @@ test('a failed direct attempt switches to a real TURN relay and closes both peer
       await expect
         .poll(() =>
           page.evaluate(() =>
-            (window as RelayProbeWindow).screenInviteIceProbe.every(
-              (peer) => peer.connectionState === 'closed',
-            ),
+            window.screenInviteIceProbe.every((peer) => peer.connectionState === 'closed'),
           ),
         )
         .toBe(true);
