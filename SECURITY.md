@@ -2,7 +2,7 @@
 
 simple-remote-pair injects mouse and keyboard input into the host machine, so security reports are taken seriously.
 
-## Scope and threat model
+## LAN scope and threat model
 
 The tool is designed for **trusted networks** (LAN or VPN). The session code is the authentication boundary: anyone who can reach the server *and* present a valid code can watch the stream and — unless restricted — control the host. It is not designed to be exposed to the public internet, and reports assuming an internet-facing deployment will be treated as documentation issues rather than vulnerabilities.
 
@@ -19,3 +19,19 @@ Please **do not open a public issue** for vulnerabilities. Use GitHub's private 
 ## Supported versions
 
 Only the latest release receives security fixes.
+
+## ScreenInvite online beta
+
+The online flow is a separate, one-to-one assisted session. Its Worker has
+only signaling access. The fragment of a private invitation contains the
+key for authenticated encryption of signaling messages, including any
+temporary TURN configuration. Share invitations privately and only approve
+guests you trust.
+
+Guests join in view-only mode. The host must grant mouse and keyboard access
+in the desktop app. Input is gated locally and revoked on disconnect, pause,
+or session end. Control is for the verified full primary display. Keep other
+capture sources in view-only mode.
+
+The online Worker serves its own browser client. Use the original LAN hub
+on a trusted network.

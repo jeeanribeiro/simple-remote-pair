@@ -1,9 +1,12 @@
 import './styles.css';
 import { isSessionCode } from '../shared/protocol.js';
 import { initToastRegion } from './lib/dom.js';
+import { isInviteToken } from './lib/online-crypto.js';
 import { renderGuest } from './views/guest.js';
 import { renderHome } from './views/home.js';
 import { renderHost } from './views/host.js';
+import { renderOnlineGuest } from './views/online-guest.js';
+import { renderOnlineHost } from './views/online-host.js';
 
 function mustGetRoot(): HTMLElement {
   const root = document.getElementById('app');
@@ -22,16 +25,22 @@ function route(): void {
   app.replaceChildren();
 
   const hash = location.hash.replace(/^#\/?/, '');
-  const [page, param] = hash.split('/');
+  const [page, param, invite, key] = hash.split('/');
 
-  if (page === 'host') {
-    document.title = 'Hosting — Simple Remote Pair';
+  if (page === 'invite' && isInviteToken(param) && isInviteToken(invite) && isInviteToken(key)) {
+    document.title = 'Invitation — ScreenInvite';
+    cleanup = renderOnlineGuest(app, param, invite, key);
+  } else if (page === 'online') {
+    document.title = 'Share over the internet — ScreenInvite';
+    cleanup = renderOnlineHost(app);
+  } else if (page === 'host') {
+    document.title = 'Hosting — ScreenInvite';
     cleanup = renderHost(app);
   } else if (page === 'join' && param && isSessionCode(param.toUpperCase())) {
-    document.title = 'Session — Simple Remote Pair';
+    document.title = 'Session — ScreenInvite';
     cleanup = renderGuest(app, param.toUpperCase());
   } else {
-    document.title = 'Simple Remote Pair';
+    document.title = 'ScreenInvite';
     cleanup = renderHome(app);
     if (hash !== '') history.replaceState(null, '', '#/');
   }

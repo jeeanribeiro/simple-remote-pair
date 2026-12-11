@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Simple Remote Pair",
+  "productName": "ScreenInvite",
   "version": "1.0.0",
   "identifier": "dev.jeanribeiro.simpleremotepair",
   "build": {
@@ -26,7 +26,7 @@
       "icons/icon.ico"
     ],
     "publisher": "Jean Ribeiro",
-    "shortDescription": "Self-hosted screen sharing with remote mouse & keyboard",
-    "longDescription": "Pair programming for trusted networks: stream your screen over WebRTC and hand mouse & keyboard to guests who join from any browser. Sessions are gated by one-time codes; no cloud, no accounts."
+    "shortDescription": "Screen sharing and assisted remote control",
+    "longDescription": "Share your screen with a browser guest and approve control for the session. Use ScreenInvite over a trusted LAN, VPN, or a configured internet signaling service."
   }
 }

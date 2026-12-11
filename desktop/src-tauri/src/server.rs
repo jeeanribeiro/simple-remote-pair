@@ -9,7 +9,7 @@ use axum::{
     body::Body,
     extract::{
         ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
-        State,
+        ConnectInfo, State,
     },
     http::{header, HeaderMap, StatusCode, Uri},
     response::{IntoResponse, Response},
@@ -22,6 +22,7 @@ use tokio::sync::mpsc;
 
 use crate::hub::{parse_close_sentinel, ConnId, Hub};
 use crate::injector::Injector;
+use crate::online_control;
 use crate::protocol::WS_PATH;
 
 /// The built web client (`dist/client`) baked into the binary at compile time.
@@ -35,6 +36,11 @@ pub struct AppState {
     /// LAN base URL injected into index.html so join links reach guests.
     public_base: Arc<str>,
     next_conn: Arc<AtomicU64>,
+    port: u16,
+    control_token: Arc<str>,
+    online_socket: Arc<tokio::sync::Mutex<()>>,
+    injector: Injector,
+    capture_eligibility: online_control::CaptureEligibility,
 }
 
 pub struct RunningServer {
@@ -49,6 +55,8 @@ pub async fn serve(
     bind: SocketAddr,
     public_ip: String,
     injector: Injector,
+    control_token: Arc<str>,
+    capture_eligibility: online_control::CaptureEligibility,
 ) -> std::io::Result<RunningServer> {
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let port = listener.local_addr()?.port();
@@ -56,13 +64,19 @@ pub async fn serve(
     let injector_available = injector.available();
 
     let state = AppState {
-        hub: Arc::new(Mutex::new(Hub::new(injector))),
+        hub: Arc::new(Mutex::new(Hub::new(injector.clone()))),
         public_base: Arc::from(public_base.as_str()),
         next_conn: Arc::new(AtomicU64::new(1)),
+        port,
+        control_token,
+        online_socket: Arc::new(tokio::sync::Mutex::new(())),
+        injector,
+        capture_eligibility,
     };
 
     let app = Router::new()
         .route(WS_PATH, get(ws_handler))
+        .route(online_control::PATH, get(online_ws_handler))
         .fallback(static_handler)
         .with_state(state);
 
@@ -79,6 +93,31 @@ pub async fn serve(
         public_base,
         injector_available,
     })
+}
+
+async fn online_ws_handler(
+    ws: WebSocketUpgrade,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    State(state): State<AppState>,
+) -> Response {
+    if !online_control::authorize(peer, &headers, state.port, &state.control_token) {
+        return (
+            StatusCode::FORBIDDEN,
+            "Local desktop authorization required",
+        )
+            .into_response();
+    }
+    let Ok(ownership) = state.online_socket.try_lock_owned() else {
+        return (StatusCode::CONFLICT, "Local control bridge already open").into_response();
+    };
+    ws.protocols([online_control::PROTOCOL])
+        .max_message_size(online_control::MAX_MESSAGE_BYTES)
+        .max_frame_size(online_control::MAX_MESSAGE_BYTES)
+        .on_upgrade(move |socket| async move {
+            let _ownership = ownership;
+            online_control::run(socket, state.hub, state.injector, state.capture_eligibility).await;
+        })
 }
 
 async fn ws_handler(

@@ -62,11 +62,11 @@ export function renderHome(root: HTMLElement): () => void {
       el(
         'header',
         { class: 'home-hero' },
-        el('h1', { class: 'wordmark' }, 'simple remote pair'),
+        el('h1', { class: 'wordmark' }, 'ScreenInvite'),
         el(
           'p',
           { class: 'tagline' },
-          'Share your screen and hand over mouse & keyboard — peer-to-peer on your LAN or VPN. No cloud, no accounts.',
+          'Share your screen and hand over control with a private invite.',
         ),
       ),
       el(
@@ -76,11 +76,12 @@ export function renderHome(root: HTMLElement): () => void {
           'section',
           { class: 'card', 'aria-labelledby': 'host-title' },
           el('h2', { id: 'host-title' }, 'Host a session'),
-          el('p', {}, 'Stream this machine’s screen and let guests drive it.'),
+          el('p', {}, 'Share this computer over the internet or on a trusted network.'),
+          el('a', { class: 'btn btn-primary', href: '#/online' }, 'Share over the internet'),
           el(
             'button',
             {
-              class: 'btn btn-primary',
+              class: 'btn btn-ghost',
               onclick: () => {
                 location.hash = '#/host';
               },
@@ -104,7 +105,7 @@ export function renderHome(root: HTMLElement): () => void {
           'GitHub',
         ),
         el('span', { 'aria-hidden': 'true' }, '·'),
-        el('span', {}, 'For trusted networks only'),
+        el('span', {}, 'Free and open source'),
       ),
     ),
   );

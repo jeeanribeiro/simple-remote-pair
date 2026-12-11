@@ -64,6 +64,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run test:online
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -73,11 +74,16 @@ jobs:
           retention-days: 7
 
   desktop:
-    name: Desktop crate (fmt, clippy, test)
-    runs-on: ubuntu-latest
+    name: Desktop crate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
       - name: Install system dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf

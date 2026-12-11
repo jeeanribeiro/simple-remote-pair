@@ -1,17 +1,19 @@
-// Simple Remote Pair — desktop app.
+// ScreenInvite desktop app.
 //
 // Runs the same session server the `npx` build uses (screen sharing over
 // WebRTC, remote input via a native injector) in-process, then opens a window
-// on the host view. Guests join from any browser on the LAN.
+// on the home view. Guests join from a browser.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod hub;
 mod injector;
 mod keymap;
+mod online_control;
 mod protocol;
 mod server;
 
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::Arc;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
@@ -29,10 +31,27 @@ fn main() {
                 // Bind all interfaces so LAN guests can reach us; port 0 asks the
                 // OS for a free port.
                 let bind = SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0));
-                match server::serve(bind, public_ip, injector).await {
+                let control_token: Arc<str> = Arc::from(online_control::new_token());
+                let displays = handle.clone();
+                let eligible: online_control::CaptureEligibility = Arc::new(move || {
+                    #[cfg(target_os = "linux")]
+                    if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty())
+                        || std::env::var("XDG_SESSION_TYPE").is_ok_and(|name| name == "wayland")
+                    {
+                        return Err("Online control runs in view-only mode on Wayland.");
+                    }
+                    match displays.available_monitors() {
+                        Ok(monitors) if monitors.len() == 1 => Ok(()),
+                        Ok(monitors) if monitors.len() > 1 => {
+                            Err("Online control requires a single connected display.")
+                        }
+                        Ok(_) | Err(_) => Err("ScreenInvite could not verify a single display."),
+                    }
+                });
+                match server::serve(bind, public_ip, injector, control_token.clone(), eligible).await {
                     Ok(running) => {
                         println!(
-                            "simple-remote-pair listening — guests: {} — control: {}",
+                            "ScreenInvite listening — guests: {} — control: {}",
                             running.public_base,
                             if running.injector_available {
                                 "enabled"
@@ -43,13 +62,18 @@ fn main() {
                         // Load the window on localhost: a secure context, which
                         // getDisplayMedia requires. Guests use the LAN base the
                         // server injects into the page.
-                        let url = format!("http://localhost:{}/#/host", running.port);
+                        let origin = format!("http://localhost:{}", running.port);
+                        let url = format!("{origin}/#/");
+                        let window_capability = format!(
+                            "if (window.top === window && location.origin === {origin:?}) {{ Object.defineProperty(window, '__screenInviteDesktopToken__', {{ value: {control_token:?} }}); }}"
+                        );
                         let build = WebviewWindowBuilder::new(
                             &handle,
                             "main",
                             WebviewUrl::External(url.parse().expect("valid url")),
                         )
-                        .title("Simple Remote Pair")
+                        .initialization_script(window_capability)
+                        .title("ScreenInvite")
                         .inner_size(1100.0, 760.0)
                         .min_inner_size(720.0, 560.0);
                         if let Err(err) = build.build() {
@@ -66,5 +90,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running Simple Remote Pair");
+        .expect("error while running ScreenInvite");
 }

@@ -1,0 +1,130 @@
+/* The online viewer shares the app's color and action tokens. */
+.online-guest {
+  min-height: 100dvh;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.online-guest-body {
+  flex: 1;
+  display: grid;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.online-guest-welcome {
+  align-self: center;
+  justify-self: center;
+  width: min(28rem, calc(100% - 2rem));
+  margin: 1rem 0;
+}
+
+.online-guest-welcome h1 {
+  margin: 0 0 0.4rem;
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+
+.online-guest-form,
+.online-guest-text-form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.online-guest-form label,
+.online-guest-text-form label {
+  margin: 0;
+}
+
+.online-guest-stage {
+  position: relative;
+  min-height: min(50dvh, 20rem);
+  overflow: hidden;
+  background: #050608;
+  touch-action: none;
+  user-select: none;
+  outline-offset: -4px;
+}
+
+.online-guest-stage video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.online-guest-pointer {
+  position: absolute;
+  width: 0.9rem;
+  height: 0.9rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #0a7c6a;
+  box-shadow: 0 0 0 2px #0b0e14;
+  pointer-events: none;
+}
+
+.online-guest-toolbar {
+  padding: 0.55rem max(1rem, env(safe-area-inset-right)) max(0.55rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid var(--panel-edge);
+  background: var(--bg-raise);
+}
+
+.online-guest-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.online-guest-toolbar .btn {
+  padding: 0.3rem 0.65rem;
+}
+
+.online-guest-toolbar [aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.online-guest-editor {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.online-guest-text-form {
+  grid-template-columns: minmax(0, 26rem) auto;
+  justify-content: start;
+}
+
+.online-guest-text-form label {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 560px) {
+  .online-guest .view-header {
+    gap: 0.55rem;
+    padding: 0.5rem 0.7rem;
+  }
+
+  .online-guest .view-header .stats-badge:empty {
+    display: none;
+  }
+
+  .online-guest-toolbar {
+    padding-inline: max(0.65rem, env(safe-area-inset-left)) max(0.65rem, env(safe-area-inset-right));
+  }
+}
+
+@media (pointer: coarse) {
+  .online-guest .btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
