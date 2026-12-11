@@ -7,7 +7,7 @@ export function base64url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function fromBase64url(encoded: string): Uint8Array<ArrayBuffer> {
+export function fromBase64url(encoded: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
     c.charCodeAt(0),
   );

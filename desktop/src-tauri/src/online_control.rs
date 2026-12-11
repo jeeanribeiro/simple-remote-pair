@@ -33,15 +33,7 @@ pub fn new_token() -> String {
 }
 
 pub fn authorize(peer: SocketAddr, headers: &HeaderMap, port: u16, token: &str) -> bool {
-    let host = format!("localhost:{port}");
-    let origin = format!("http://{host}");
-    let header_matches = |header, expected: &str| {
-        headers.get(header).and_then(|value| value.to_str().ok()) == Some(expected)
-    };
-    if !peer.ip().is_loopback()
-        || !header_matches(header::HOST, &host)
-        || !header_matches(header::ORIGIN, &origin)
-    {
+    if !local_request(peer, headers, port) {
         return false;
     }
 
@@ -60,7 +52,18 @@ pub fn authorize(peer: SocketAddr, headers: &HeaderMap, port: u16, token: &str) 
     }
 }
 
-fn same_token(candidate: &str, token: &str) -> bool {
+pub fn local_request(peer: SocketAddr, headers: &HeaderMap, port: u16) -> bool {
+    let host = format!("localhost:{port}");
+    let origin = format!("http://{host}");
+    let header_matches = |header, expected: &str| {
+        headers.get(header).and_then(|value| value.to_str().ok()) == Some(expected)
+    };
+    peer.ip().is_loopback()
+        && header_matches(header::HOST, &host)
+        && header_matches(header::ORIGIN, &origin)
+}
+
+pub fn same_token(candidate: &str, token: &str) -> bool {
     candidate.len() == token.len()
         && candidate
             .bytes()
@@ -104,10 +107,11 @@ impl OnlineControl {
     }
 
     fn available(&self) -> Result<(), &'static str> {
+        (self.eligible)()?;
         if !self.injector.available() {
             return Err("This desktop has no available input backend.");
         }
-        (self.eligible)()
+        Ok(())
     }
 
     fn handle(&mut self, message: LocalMessage) -> Result<(), &'static str> {

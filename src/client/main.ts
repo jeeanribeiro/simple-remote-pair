@@ -7,6 +7,7 @@ import { renderHome } from './views/home.js';
 import { renderHost } from './views/host.js';
 import { renderOnlineGuest } from './views/online-guest.js';
 import { renderOnlineHost } from './views/online-host.js';
+import { renderSavedDevices } from './views/saved-devices.js';
 
 function mustGetRoot(): HTMLElement {
   const root = document.getElementById('app');
@@ -33,6 +34,9 @@ function route(): void {
   } else if (page === 'online') {
     document.title = 'Share over the internet — ScreenInvite';
     cleanup = renderOnlineHost(app);
+  } else if (page === 'devices' || page === 'save-device') {
+    document.title = 'My devices — ScreenInvite';
+    cleanup = renderSavedDevices(app, page === 'save-device');
   } else if (page === 'host') {
     document.title = 'Hosting — ScreenInvite';
     cleanup = renderHost(app);

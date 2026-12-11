@@ -16,6 +16,14 @@ use enigo::{Axis, Button, Coordinate, Direction, Enigo, Keyboard, Mouse, Setting
 use crate::keymap::{map_key, MappedKey};
 use crate::protocol::{InputEvent, MouseButton};
 
+#[cfg(target_os = "linux")]
+pub(crate) fn is_wayland_session() -> bool {
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    set("WAYLAND_DISPLAY")
+        || set("WAYLAND_SOCKET")
+        || std::env::var("XDG_SESSION_TYPE").is_ok_and(|name| name.eq_ignore_ascii_case("wayland"))
+}
+
 pub enum InjectCmd {
     /// Normalized [0, 1] coordinates.
     Move {
@@ -52,6 +60,14 @@ impl Injector {
     /// Spawn the injector thread. Returns a disabled injector (view-only) if the
     /// backend can't initialize (e.g. headless CI, missing permissions).
     pub fn spawn() -> Self {
+        // An X11 backend can appear available through XWayland without being
+        // aligned with compositor capture. Keep all host modes view-only in
+        // that environment until the portal owns both capture and control.
+        #[cfg(target_os = "linux")]
+        if is_wayland_session() {
+            return Self::disabled();
+        }
+
         let (tx, rx) = mpsc::channel::<QueuedInput>();
         let ready = match Enigo::new(&Settings::default()) {
             Ok(mut enigo) => thread::Builder::new()
@@ -66,14 +82,18 @@ impl Injector {
         }
     }
 
-    /// A disabled injector — reports unavailable and drops every command.
-    /// Used by hub unit tests so they never move the real mouse.
-    #[cfg(test)]
-    pub fn disabled_for_tests() -> Self {
+    /// A disabled injector reports unavailable and drops every command.
+    #[cfg(any(target_os = "linux", test))]
+    fn disabled() -> Self {
         Injector {
             tx: None,
             grant: None,
         }
+    }
+
+    #[cfg(test)]
+    pub fn disabled_for_tests() -> Self {
+        Self::disabled()
     }
 
     #[cfg(test)]

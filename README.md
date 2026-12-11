@@ -33,7 +33,9 @@ keyboard control after the host confirms they shared the full primary screen.
    desktop control bridge.
 
 For an internet deployment, use an account on **Workers Free** and deploy
-`wrangler.jsonc` with its SQLite Durable Object. Set
+with `npx wrangler login --device` followed by `npm run deploy:online`. Wrangler
+reads `wrangler.jsonc` and provisions the SQLite Durable Objects for rooms and
+device requests. Set
 `VITE_SCREENINVITE_ORIGIN` at build time to prefill your deployed service
 address. The Worker hosts the guest page and exchanges encrypted WebRTC
 negotiation data. The invite link expires after five minutes, accepts one
@@ -50,6 +52,20 @@ relay. The existing LAN mode is still available from the home screen.
 
 See [SECURITY.md](SECURITY.md) for the boundaries of the online beta.
 
+### My devices
+
+Open **My devices** on the host's internet sharing screen, make the device
+available, and share its private pairing link. The other person can name and
+save the device in their browser on the same ScreenInvite service. When the
+host is available, a saved device accepts one pending request for up to two
+minutes. Local approval and selection of a screen are required to send a new,
+one-time invitation. The session still starts in view-only mode.
+
+Availability stops when the host leaves the page or after 30 minutes.
+The host can replace the pairing link to revoke old copies. The desktop app
+keeps its host identity in app-local storage across launches. The web guest's
+list stays in the browser that saved it.
+
 ## Platform status
 
 | Platform | Join from the browser | Share and allow control |
@@ -57,8 +73,8 @@ See [SECURITY.md](SECURITY.md) for the boundaries of the online beta.
 | Windows | Chromium tested | Tauri desktop beta, single primary monitor |
 | macOS | Browser client available | Tauri desktop build, screen capture and Accessibility need device testing |
 | Linux | Browser client available | Tauri desktop build, X11 control needs device testing. Wayland control is unavailable |
-| Android | Chromium touch controls tested in emulation | Native host pending |
-| iOS | Browser client available, device testing pending | Native view-only broadcasting pending |
+| Android | Chromium online and touch controls tested in emulation | [Native host preview](mobile/android/), device testing pending |
+| iOS | Browser client available, device testing pending | [Native view-only host preview](mobile/ios/) for iOS/iPadOS 27+, device testing pending |
 
 ### Local LAN mode
 
@@ -189,6 +205,7 @@ e2e/            Playwright: host↔guest flows over real WebRTC
 online-e2e/     Playwright: internet invitations and consent
 worker/         static browser assets and ephemeral signaling on Cloudflare
 desktop/        Tauri desktop app — native Rust server, same client & protocol
+mobile/         platform-native Android and iOS host previews
 ```
 
 ## Contributing

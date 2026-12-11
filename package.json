@@ -46,6 +46,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:online": "npm run build:client && playwright test -c playwright.online.config.ts",
+    "deploy:online": "npm run build:client && wrangler deploy",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
     "desktop:dev": "cd desktop && tauri dev",
     "desktop:build": "cd desktop && tauri build"

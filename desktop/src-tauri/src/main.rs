@@ -5,6 +5,7 @@
 // on the home view. Guests join from a browser.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod device_store;
 mod hub;
 mod injector;
 mod keymap;
@@ -15,7 +16,7 @@ mod server;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 use injector::Injector;
 
@@ -23,6 +24,7 @@ fn main() {
     tauri::Builder::default()
         .setup(|app| {
             let handle = app.handle().clone();
+            let data_directory = handle.path().app_local_data_dir().ok();
             tauri::async_runtime::spawn(async move {
                 let injector = Injector::spawn();
                 let public_ip = local_ip_address::local_ip()
@@ -35,9 +37,7 @@ fn main() {
                 let displays = handle.clone();
                 let eligible: online_control::CaptureEligibility = Arc::new(move || {
                     #[cfg(target_os = "linux")]
-                    if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty())
-                        || std::env::var("XDG_SESSION_TYPE").is_ok_and(|name| name == "wayland")
-                    {
+                    if injector::is_wayland_session() {
                         return Err("Online control runs in view-only mode on Wayland.");
                     }
                     match displays.available_monitors() {
@@ -48,7 +48,7 @@ fn main() {
                         Ok(_) | Err(_) => Err("ScreenInvite could not verify a single display."),
                     }
                 });
-                match server::serve(bind, public_ip, injector, control_token.clone(), eligible).await {
+                match server::serve(bind, public_ip, injector, control_token.clone(), eligible, data_directory).await {
                     Ok(running) => {
                         println!(
                             "ScreenInvite listening — guests: {} — control: {}",

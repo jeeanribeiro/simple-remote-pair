@@ -94,6 +94,9 @@ export function renderHome(root: HTMLElement): () => void {
           { class: 'card', 'aria-labelledby': 'join-title' },
           el('h2', { id: 'join-title' }, 'Join a session'),
           joinForm,
+          '__screenInviteDesktopToken__' in window
+            ? null
+            : el('a', { class: 'btn btn-ghost', href: '#/devices' }, 'My devices'),
         ),
       ),
       el(

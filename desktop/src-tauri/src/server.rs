@@ -2,6 +2,7 @@
 //! session hub, exactly like the Node server but in-process with the desktop app.
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -9,17 +10,18 @@ use axum::{
     body::Body,
     extract::{
         ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
-        ConnectInfo, State,
+        ConnectInfo, DefaultBodyLimit, State,
     },
     http::{header, HeaderMap, StatusCode, Uri},
     response::{IntoResponse, Response},
-    routing::get,
-    Router,
+    routing::{get, post},
+    Json, Router,
 };
 use futures_util::{SinkExt, StreamExt};
 use rust_embed::RustEmbed;
 use tokio::sync::mpsc;
 
+use crate::device_store;
 use crate::hub::{parse_close_sentinel, ConnId, Hub};
 use crate::injector::Injector;
 use crate::online_control;
@@ -41,6 +43,7 @@ pub struct AppState {
     online_socket: Arc<tokio::sync::Mutex<()>>,
     injector: Injector,
     capture_eligibility: online_control::CaptureEligibility,
+    device_store: Option<Arc<device_store::Store>>,
 }
 
 pub struct RunningServer {
@@ -57,6 +60,7 @@ pub async fn serve(
     injector: Injector,
     control_token: Arc<str>,
     capture_eligibility: online_control::CaptureEligibility,
+    data_directory: Option<PathBuf>,
 ) -> std::io::Result<RunningServer> {
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let port = listener.local_addr()?.port();
@@ -72,11 +76,16 @@ pub async fn serve(
         online_socket: Arc::new(tokio::sync::Mutex::new(())),
         injector,
         capture_eligibility,
+        device_store: data_directory.map(device_store::Store::new).map(Arc::new),
     };
 
     let app = Router::new()
         .route(WS_PATH, get(ws_handler))
         .route(online_control::PATH, get(online_ws_handler))
+        .route(
+            "/local/device-profile",
+            post(device_profile).layer(DefaultBodyLimit::max(2048)),
+        )
         .fallback(static_handler)
         .with_state(state);
 
@@ -93,6 +102,32 @@ pub async fn serve(
         public_base,
         injector_available,
     })
+}
+
+async fn device_profile(
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    Json(request): Json<device_store::PairRequest>,
+) -> Response {
+    let candidate = headers
+        .get("x-screeninvite-token")
+        .and_then(|value| value.to_str().ok());
+    if !online_control::local_request(peer, &headers, state.port)
+        || !candidate.is_some_and(|value| online_control::same_token(value, &state.control_token))
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if !device_store::valid_request(&request) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let Some(store) = state.device_store else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let Ok(Ok(device)) = tokio::task::spawn_blocking(move || store.pair(request)).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    ([(header::CACHE_CONTROL, "no-store")], Json(device)).into_response()
 }
 
 async fn online_ws_handler(

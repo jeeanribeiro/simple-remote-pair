@@ -69,7 +69,8 @@ test('an unexpected guest is admitted separately from control over a direct conn
   const guest = await guestContext.newPage();
   try {
     await host.goto(new URL('/#/online', hostOrigin).href);
-    await host.getByLabel('ScreenInvite service').fill(baseURL);
+    const service = host.getByLabel('ScreenInvite service');
+    if ((await service.inputValue()) !== baseURL) await service.fill(baseURL);
     await host.getByRole('button', { name: 'Share screen and create link' }).click();
     const invite = host.getByLabel('Guest invitation link');
     await expect(invite).toHaveValue(/#\/invite\/[\w-]+\/[\w-]+\/[\w-]+$/);

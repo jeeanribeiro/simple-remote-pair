@@ -35,3 +35,11 @@ capture sources in view-only mode.
 
 The online Worker serves its own browser client. Use the original LAN hub
 on a trusted network.
+
+Saved-device links are long-lived access to request assistance. Keep them
+private and replace a link if it has been shared accidentally. Device
+availability requires an open host view and expires after 30 minutes. A
+saved-device request grants neither capture nor input. The host still approves
+each request, selects a capture source, and grants control separately. The
+device inbox forwards encrypted invitations and keeps connection state only
+while the attending parties are connected.

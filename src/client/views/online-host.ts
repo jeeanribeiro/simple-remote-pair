@@ -1,6 +1,7 @@
 import { renderSVG } from 'uqr';
 import { copyText, el, toast } from '../lib/dom.js';
 import { HostSession, makeRelay, signalingOrigin } from '../lib/online.js';
+import { deviceAvailability } from './device-availability.js';
 
 const SERVICE_KEY = 'screeninvite-signaling-origin';
 
@@ -17,6 +18,7 @@ export function renderOnlineHost(root: HTMLElement): () => void {
     class: 'input',
     type: 'url',
     required: true,
+    readonly: location.protocol === 'https:',
     placeholder: 'https://screeninvite.example.workers.dev',
   });
   let previousOrigin = '';
@@ -24,9 +26,11 @@ export function renderOnlineHost(root: HTMLElement): () => void {
     previousOrigin = localStorage.getItem(SERVICE_KEY) ?? '';
   } catch {}
   originInput.value =
-    previousOrigin ||
-    import.meta.env.VITE_SCREENINVITE_ORIGIN ||
-    (location.protocol === 'https:' ? location.origin : '');
+    location.protocol === 'https:'
+      ? location.origin
+      : previousOrigin || import.meta.env.VITE_SCREENINVITE_ORIGIN || '';
+  const devices = deviceAvailability(() => signalingOrigin(originInput.value));
+  originInput.addEventListener('input', () => devices.stop());
 
   const urlsInput = el('input', {
     id: 'relay-urls',
@@ -140,6 +144,7 @@ export function renderOnlineHost(root: HTMLElement): () => void {
     el('h2', {}, 'Share over the internet'),
     el('label', { class: 'label', for: 'online-service' }, 'ScreenInvite service'),
     originInput,
+    devices.panel,
     el(
       'details',
       {},
@@ -170,6 +175,7 @@ export function renderOnlineHost(root: HTMLElement): () => void {
     status.textContent = 'Choose a screen to share.';
     try {
       const origin = signalingOrigin(originInput.value);
+      const approvedRequest = devices.approvedRequest();
       const relay = makeRelay(urlsInput.value, userInput.value, secretInput.value);
       if (!navigator.mediaDevices?.getDisplayMedia) {
         throw new Error('Screen sharing is unavailable here. Open ScreenInvite on a desktop.');
@@ -196,6 +202,7 @@ export function renderOnlineHost(root: HTMLElement): () => void {
           invite.value = url;
           qr.innerHTML = renderSVG(url, { border: 2 });
           inviteCard.hidden = false;
+          void devices.sendInvitation(approvedRequest, url);
         },
         onGuest: (name) => {
           const allow = el('button', { class: 'btn btn-primary' }, 'Let in');
@@ -280,6 +287,7 @@ export function renderOnlineHost(root: HTMLElement): () => void {
 
   return () => {
     disposed = true;
+    devices.stop();
     stop();
   };
 }

@@ -416,6 +416,7 @@ export class HostSession {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private ended = false;
   private admitted = false;
+  private approved = false;
   private relayAttempt = false;
   private hasConnected = false;
   private control = false;
@@ -461,6 +462,8 @@ export class HostSession {
   }
 
   accept(): void {
+    if (this.ended || this.admitted) return;
+    this.approved = true;
     this.socket.send({ t: 'accept' });
   }
 
@@ -515,6 +518,10 @@ export class HostSession {
     }
     if (message.t === 'join-request') this.options.onGuest(String(message.name ?? 'Guest'));
     if (message.t === 'admitted' && !this.admitted) {
+      if (!this.approved) {
+        this.end('The service admitted a guest without your approval.');
+        return;
+      }
       this.admitted = true;
       await this.begin(false);
     }

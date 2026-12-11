@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { deviceFromPath } from './devices.js';
 import {
   allowWebSocketOrigin,
   digestToken,
@@ -7,6 +8,8 @@ import {
   roomFromPath,
   sameDigest,
 } from './protocol.js';
+
+export { DeviceInbox } from './devices.js';
 
 const AUTH_TIMEOUT = 10_000;
 const INVITE_TIMEOUT = 5 * 60_000;
@@ -23,7 +26,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const roomId = roomFromPath(url.pathname);
-    if (roomId) {
+    const deviceId = deviceFromPath(url.pathname);
+    if (roomId || deviceId) {
       if (
         request.method !== 'GET' ||
         request.headers.get('Upgrade')?.toLowerCase() !== 'websocket'
@@ -33,6 +37,7 @@ export default {
       if (!allowWebSocketOrigin(request.headers.get('Origin'), url.origin)) {
         return response('Origin refused.', 403);
       }
+      if (deviceId) return env.DEVICES.getByName(deviceId).fetch(request);
       return env.ROOMS.getByName(roomId).fetch(request);
     }
     if (url.pathname.startsWith('/api/') || url.pathname === '/api') {
