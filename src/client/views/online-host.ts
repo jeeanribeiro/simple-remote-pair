@@ -1,6 +1,7 @@
 import { renderSVG } from 'uqr';
 import { copyText, el, toast } from '../lib/dom.js';
 import { HostSession, makeRelay, signalingOrigin } from '../lib/online.js';
+import { WaylandCapture, waylandCaptureAvailable } from '../lib/wayland-capture.js';
 import { deviceAvailability } from './device-availability.js';
 
 const SERVICE_KEY = 'screeninvite-signaling-origin';
@@ -8,6 +9,7 @@ const SERVICE_KEY = 'screeninvite-signaling-origin';
 export function renderOnlineHost(root: HTMLElement): () => void {
   let session: HostSession | null = null;
   let stream: MediaStream | null = null;
+  let wayland: WaylandCapture | null = null;
   let disposed = false;
   let controlAvailable = false;
   let controlActive = false;
@@ -88,21 +90,30 @@ export function renderOnlineHost(root: HTMLElement): () => void {
     'Allow control',
   );
   const primary = el('input', { type: 'checkbox' });
+  const primaryLabel = el(
+    'label',
+    { class: 'switch-label' },
+    primary,
+    'I shared my entire primary monitor',
+  );
+  const portalCapture = el('input', { type: 'checkbox' });
   const controlStatus = el('p', { class: 'hint', role: 'status' }, 'The guest can only watch.');
   const controlCard = el(
     'section',
     { class: 'card', hidden: true },
     el('h2', {}, 'Guest controls'),
-    el('label', { class: 'switch-label' }, primary, 'I shared my entire primary monitor'),
+    primaryLabel,
     control,
     controlStatus,
   );
 
+  const controlConfirmed = (): boolean =>
+    Boolean(wayland) || (primary.checked && !primary.disabled);
   const syncControl = (): void => {
     const captureSurface = stream?.getVideoTracks()[0]?.getSettings().displaySurface;
+    primaryLabel.hidden = Boolean(wayland);
     primary.disabled = captureSurface !== undefined && captureSurface !== 'monitor';
-    control.disabled =
-      !controlActive && (!controlAvailable || !primary.checked || primary.disabled);
+    control.disabled = !controlActive && (!controlAvailable || !controlConfirmed());
     control.textContent = controlActive ? 'Pause control' : 'Allow control';
     controlStatus.textContent = controlActive
       ? 'The guest currently has mouse and keyboard control.'
@@ -113,7 +124,7 @@ export function renderOnlineHost(root: HTMLElement): () => void {
     syncControl();
   });
   control.addEventListener('click', () => {
-    if ((primary.checked && !primary.disabled) || controlActive) session?.grant(!controlActive);
+    if (controlConfirmed() || controlActive) session?.grant(!controlActive);
   });
   const clearSession = (): void => {
     invite.value = '';
@@ -135,6 +146,8 @@ export function renderOnlineHost(root: HTMLElement): () => void {
   const stop = (): void => {
     session?.close();
     session = null;
+    wayland?.close();
+    wayland = null;
     for (const track of stream?.getTracks() ?? []) track.stop();
     stream = null;
   };
@@ -145,6 +158,14 @@ export function renderOnlineHost(root: HTMLElement): () => void {
     el('label', { class: 'label', for: 'online-service' }, 'ScreenInvite service'),
     originInput,
     devices.panel,
+    waylandCaptureAvailable()
+      ? el(
+          'label',
+          { class: 'switch-label' },
+          portalCapture,
+          'Use the experimental Wayland capture and control',
+        )
+      : null,
     el(
       'details',
       {},
@@ -177,10 +198,15 @@ export function renderOnlineHost(root: HTMLElement): () => void {
       const origin = signalingOrigin(originInput.value);
       const approvedRequest = devices.approvedRequest();
       const relay = makeRelay(urlsInput.value, userInput.value, secretInput.value);
-      if (!navigator.mediaDevices?.getDisplayMedia) {
-        throw new Error('Screen sharing is unavailable here. Open ScreenInvite on a desktop.');
+      if (portalCapture.checked && waylandCaptureAvailable()) {
+        wayland = new WaylandCapture();
+        stream = await wayland.ready;
+      } else {
+        if (!navigator.mediaDevices?.getDisplayMedia) {
+          throw new Error('Screen sharing is unavailable here. Open ScreenInvite on a desktop.');
+        }
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       }
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       if (disposed) {
         stop();
         return;
@@ -198,6 +224,7 @@ export function renderOnlineHost(root: HTMLElement): () => void {
         origin,
         stream,
         ...(relay ? { relay } : {}),
+        ...(wayland ? { controlBridge: wayland.bridge } : {}),
         onInvitation: (url) => {
           invite.value = url;
           qr.innerHTML = renderSVG(url, { border: 2 });

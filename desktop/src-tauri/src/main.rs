@@ -64,8 +64,16 @@ fn main() {
                         // server injects into the page.
                         let origin = format!("http://localhost:{}", running.port);
                         let url = format!("{origin}/#/");
+                        #[cfg(all(target_os = "linux", feature = "wayland-experimental"))]
+                        let wayland_capability = if injector::is_wayland_session() {
+                            "Object.defineProperty(window, '__screenInviteWaylandCapture__', { value: true });"
+                        } else {
+                            ""
+                        };
+                        #[cfg(not(all(target_os = "linux", feature = "wayland-experimental")))]
+                        let wayland_capability = "";
                         let window_capability = format!(
-                            "if (window.top === window && location.origin === {origin:?}) {{ Object.defineProperty(window, '__screenInviteDesktopToken__', {{ value: {control_token:?} }}); }}"
+                            "if (window.top === window && location.origin === {origin:?}) {{ Object.defineProperty(window, '__screenInviteDesktopToken__', {{ value: {control_token:?} }}); {wayland_capability} }}"
                         );
                         let build = WebviewWindowBuilder::new(
                             &handle,

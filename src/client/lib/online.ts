@@ -1,5 +1,5 @@
 import { type InputEvent, parseInputEvent } from '../../shared/protocol.js';
-import { DesktopControl } from './online-control.js';
+import { type ControlBridge, DesktopControl, type OpenControlBridge } from './online-control.js';
 import { isInviteToken, newInvitation, SignalCipher } from './online-crypto.js';
 
 export type ConnectionRoute = 'direct' | 'relay' | 'unknown';
@@ -403,6 +403,7 @@ interface HostOptions extends SessionCallbacks {
   origin: string;
   stream: MediaStream;
   relay?: RTCIceServer;
+  controlBridge?: OpenControlBridge;
   onInvitation: (url: string) => void;
   onGuest: (name: string) => void;
   onControlAvailable: (available: boolean, reason?: string) => void;
@@ -411,7 +412,7 @@ interface HostOptions extends SessionCallbacks {
 export class HostSession {
   private readonly socket: RoomSocket;
   private readonly transport: PeerTransport;
-  private readonly bridge: DesktopControl;
+  private readonly bridge: ControlBridge;
   private readonly deadline: ReturnType<typeof setTimeout>;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private ended = false;
@@ -434,10 +435,16 @@ export class HostSession {
       (message) => this.end(message),
     );
     this.transport = new PeerTransport(this.socket);
-    this.bridge = new DesktopControl((available) => {
+    const onAvailability = (available: boolean): void => {
       if (!available) this.grant(false);
       this.refreshAvailability();
-    });
+    };
+    this.bridge = options.controlBridge
+      ? options.controlBridge(onAvailability, (enabled) => {
+          this.broadcastGrant(enabled && this.isControlAvailable());
+          this.refreshAvailability();
+        })
+      : new DesktopControl(onAvailability);
     this.deadline = setTimeout(
       () => this.end('The two-hour session limit was reached.'),
       SESSION_LIMIT,
@@ -450,6 +457,9 @@ export class HostSession {
   static async connect(options: HostOptions): Promise<HostSession> {
     const invitation = await newInvitation();
     const cipher = await SignalCipher.create(invitation.key, invitation.room, 'host');
+    if (!options.stream.getVideoTracks().some((track) => track.readyState === 'live')) {
+      throw new Error('Screen sharing ended before the session started.');
+    }
     const session = new HostSession(options, invitation, cipher);
     try {
       await session.socket.open();
@@ -474,6 +484,10 @@ export class HostSession {
 
   grant(enabled: boolean): void {
     const next = this.bridge.setGranted(enabled && this.isControlAvailable());
+    this.broadcastGrant(next);
+  }
+
+  private broadcastGrant(next: boolean): void {
     this.control = next;
     this.transport.send({ t: 'control', enabled: next }, true);
     this.options.onControl(next);

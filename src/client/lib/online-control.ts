@@ -6,7 +6,21 @@ type BridgeMessage =
   | { t: 'release' }
   | { t: 'heartbeat' };
 
-export class DesktopControl {
+export interface ControlBridge {
+  readonly available: boolean;
+  readonly reason: string;
+  setGranted(enabled: boolean): boolean;
+  input(event: InputEvent): void;
+  release(): void;
+  close(): void;
+}
+
+export type OpenControlBridge = (
+  onAvailability: (available: boolean) => void,
+  onGrantChanged: (enabled: boolean) => void,
+) => ControlBridge;
+
+export class DesktopControl implements ControlBridge {
   available = false;
   reason = 'Install the ScreenInvite desktop app to grant control.';
   private granted = false;

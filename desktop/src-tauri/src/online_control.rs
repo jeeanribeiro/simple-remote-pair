@@ -33,6 +33,16 @@ pub fn new_token() -> String {
 }
 
 pub fn authorize(peer: SocketAddr, headers: &HeaderMap, port: u16, token: &str) -> bool {
+    authorize_protocol(peer, headers, port, token, PROTOCOL)
+}
+
+pub fn authorize_protocol(
+    peer: SocketAddr,
+    headers: &HeaderMap,
+    port: u16,
+    token: &str,
+    expected: &str,
+) -> bool {
     if !local_request(peer, headers, port) {
         return false;
     }
@@ -47,7 +57,7 @@ pub fn authorize(peer: SocketAddr, headers: &HeaderMap, port: u16, token: &str) 
     };
     let mut protocols = offered.split(',').map(str::trim);
     match (protocols.next(), protocols.next(), protocols.next()) {
-        (Some(PROTOCOL), Some(value), None) => same_token(value, token),
+        (Some(protocol), Some(value), None) => protocol == expected && same_token(value, token),
         _ => false,
     }
 }
@@ -263,6 +273,36 @@ mod tests {
         assert!(authorize(loopback, &headers, 4567, "secret"));
         assert!(!authorize(remote, &headers, 4567, "secret"));
         assert!(!authorize(loopback, &headers, 4567, "mistaken"));
+        let experimental = "screeninvite-wayland-v1";
+        assert!(!authorize_protocol(
+            loopback,
+            &headers,
+            4567,
+            "secret",
+            experimental
+        ));
+        let ordinary_protocol = headers
+            .insert(
+                header::SEC_WEBSOCKET_PROTOCOL,
+                HeaderValue::from_static("screeninvite-wayland-v1, secret"),
+            )
+            .unwrap();
+        assert!(authorize_protocol(
+            loopback,
+            &headers,
+            4567,
+            "secret",
+            experimental
+        ));
+        assert!(!authorize_protocol(
+            remote,
+            &headers,
+            4567,
+            "secret",
+            experimental
+        ));
+        assert!(!authorize(loopback, &headers, 4567, "secret"));
+        headers.insert(header::SEC_WEBSOCKET_PROTOCOL, ordinary_protocol);
         headers.insert(header::HOST, HeaderValue::from_static("site.example:4567"));
         assert!(!authorize(loopback, &headers, 4567, "secret"));
         headers.insert(header::HOST, HeaderValue::from_static("localhost:4567"));

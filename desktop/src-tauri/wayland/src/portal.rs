@@ -90,7 +90,7 @@ pub struct PortalCapture {
     revocation: Revocation,
     source: Option<PipeWireSource>,
     #[cfg(feature = "native-capture")]
-    control: ControlContext,
+    control: Option<ControlContext>,
     #[cfg(feature = "native-capture")]
     identity: Arc<()>,
 }
@@ -194,10 +194,6 @@ impl PortalCapture {
             .start(&session, parent, Default::default())
             .await?
             .response()?;
-        if !granted.devices().contains(devices) {
-            return Err(PortalError::ControlDenied);
-        }
-
         let [stream] = granted.streams() else {
             return Err(PortalError::UnverifiedMonitor);
         };
@@ -222,13 +218,15 @@ impl PortalCapture {
         }
         Ok(Self {
             #[cfg(feature = "native-capture")]
-            control: ControlContext::new(
-                desktop,
-                session.clone(),
-                portal_node,
-                geometry,
-                revocation.still_open.clone(),
-            ),
+            control: granted.devices().contains(devices).then(|| {
+                ControlContext::new(
+                    desktop,
+                    session.clone(),
+                    portal_node,
+                    geometry,
+                    revocation.still_open.clone(),
+                )
+            }),
             #[cfg(feature = "native-capture")]
             identity: Arc::new(()),
             session,
@@ -273,7 +271,15 @@ impl PortalCapture {
         if !Arc::ptr_eq(&self.identity, &frames.identity) {
             return Err(InputError::UnverifiedCapture);
         }
-        self.control.approve(frames.watch.clone())
+        self.control
+            .as_ref()
+            .ok_or(InputError::GrantClosed)?
+            .approve(frames.watch.clone())
+    }
+
+    #[cfg(feature = "native-capture")]
+    pub fn control_available(&self) -> bool {
+        self.control.is_some() && self.revocation.still_open.has_changed().is_ok()
     }
 
     /// Finish on either compositor revocation or the loss of its signal stream.

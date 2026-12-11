@@ -74,7 +74,7 @@ list stays in the browser that saved it.
 | --- | --- | --- |
 | Windows | Chromium tested | Tauri desktop beta, single primary monitor |
 | macOS | Browser client available | Tauri desktop build, screen capture and Accessibility need device testing |
-| Linux | Browser client available | Tauri desktop build, X11 control needs device testing. Wayland control is unavailable |
+| Linux | Browser client available | Tauri desktop build. X11 control needs device testing. [Wayland control](desktop/README.md#experimental-wayland-build) is opt-in and experimental |
 | Android | Chromium online and touch controls tested in emulation | [Native host preview](mobile/android/), device testing pending |
 | iOS | Browser client available, device testing pending | [Native view-only host preview](mobile/ios/) for iOS/iPadOS 27+, device testing pending |
 

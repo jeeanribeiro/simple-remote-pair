@@ -86,8 +86,10 @@ pub async fn serve(
             "/local/device-profile",
             post(device_profile).layer(DefaultBodyLimit::max(2048)),
         )
-        .fallback(static_handler)
-        .with_state(state);
+        .fallback(static_handler);
+    #[cfg(all(target_os = "linux", feature = "wayland-experimental"))]
+    let app = app.route(screeninvite_wayland::bridge::PATH, get(wayland_ws_handler));
+    let app = app.with_state(state);
 
     tokio::spawn(async move {
         let _ = axum::serve(
@@ -153,6 +155,74 @@ async fn online_ws_handler(
             let _ownership = ownership;
             online_control::run(socket, state.hub, state.injector, state.capture_eligibility).await;
         })
+}
+
+#[cfg(all(target_os = "linux", feature = "wayland-experimental"))]
+async fn wayland_ws_handler(
+    ws: WebSocketUpgrade,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    State(state): State<AppState>,
+) -> Response {
+    use screeninvite_wayland::bridge;
+
+    if !online_control::authorize_protocol(
+        peer,
+        &headers,
+        state.port,
+        &state.control_token,
+        bridge::PROTOCOL,
+    ) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if !crate::injector::is_wayland_session() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Ok(ownership) = state.online_socket.try_lock_owned() else {
+        return (
+            StatusCode::CONFLICT,
+            "Local capture or control bridge already open",
+        )
+            .into_response();
+    };
+    ws.protocols([bridge::PROTOCOL])
+        .max_message_size(bridge::MAX_COMMAND_BYTES)
+        .max_frame_size(bridge::MAX_COMMAND_BYTES)
+        .max_write_buffer_size(bridge::MAX_WRITE_BUFFER_BYTES)
+        .on_upgrade(move |socket| async move {
+            let _ownership = ownership;
+            bridge::run(socket, parse_wayland_input).await;
+        })
+}
+
+#[cfg(all(target_os = "linux", feature = "wayland-experimental"))]
+fn parse_wayland_input(value: serde_json::Value) -> Option<screeninvite_wayland::Input> {
+    use crate::protocol::InputEvent;
+    use screeninvite_wayland::{Input, PointerButton};
+
+    let event: InputEvent = serde_json::from_value(value).ok()?;
+    if !event.is_valid() {
+        return None;
+    }
+    let pointer_button = |value| match value {
+        0 => Some(PointerButton::Primary),
+        1 => Some(PointerButton::Middle),
+        2 => Some(PointerButton::Secondary),
+        _ => None,
+    };
+    Some(match event {
+        InputEvent::Move { x, y } => Input::Move { x, y },
+        InputEvent::Down { x, y, button } => Input::Press {
+            x,
+            y,
+            button: pointer_button(button)?,
+        },
+        InputEvent::Up { button } => Input::Release {
+            button: pointer_button(button)?,
+        },
+        InputEvent::Wheel { dx, dy } => Input::Scroll { dx, dy },
+        InputEvent::Key { key, down } => Input::Key { key, down },
+    })
 }
 
 async fn ws_handler(

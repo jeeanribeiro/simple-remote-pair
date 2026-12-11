@@ -178,3 +178,5 @@ mod tests {
         );
     }
 }
+#[cfg(all(target_os = "linux", feature = "localhost-bridge"))]
+pub mod bridge;

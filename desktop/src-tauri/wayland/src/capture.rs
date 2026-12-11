@@ -157,6 +157,17 @@ impl CaptureFrames {
             }
         }
     }
+
+    #[cfg(feature = "localhost-bridge")]
+    pub(crate) fn take_latest(&mut self) -> Option<Arc<NativeFrame>> {
+        if !self.watch.0.has_changed().ok()? {
+            return None;
+        }
+        match &*self.watch.0.borrow_and_update() {
+            CaptureStatus::Frame(frame) => Some(frame.clone()),
+            _ => None,
+        }
+    }
 }
 
 impl Drop for CaptureFrames {
@@ -168,6 +179,42 @@ impl Drop for CaptureFrames {
 }
 
 struct TerminalStatus(Arc<watch::Sender<CaptureStatus>>);
+
+#[cfg(all(test, feature = "localhost-bridge"))]
+pub(crate) struct SyntheticSource(Arc<watch::Sender<CaptureStatus>>);
+
+#[cfg(all(test, feature = "localhost-bridge"))]
+impl SyntheticSource {
+    pub(crate) fn open() -> (Self, CaptureFrames) {
+        let (status, receiver) = watch::channel(CaptureStatus::Pending);
+        let status = Arc::new(status);
+        let (stop, _) = pw::channel::channel();
+        let frames = CaptureFrames {
+            identity: Arc::new(()),
+            watch: CaptureWatch(receiver),
+            stop,
+            status: status.clone(),
+            portal_watcher: tokio::spawn(std::future::pending()),
+        };
+        (Self(status), frames)
+    }
+
+    pub(crate) fn frame(&self, color: [u8; 4]) {
+        self.0
+            .send_replace(CaptureStatus::Frame(Arc::new(NativeFrame {
+                metadata: CaptureFrame {
+                    serial: 1,
+                    pixel_size: (2, 2),
+                    full_upright_frame: true,
+                },
+                rgba: color.repeat(4),
+            })));
+    }
+
+    pub(crate) fn close(&self) {
+        close_status(&self.0, CaptureError::new("The synthetic monitor closed."));
+    }
+}
 
 impl Drop for TerminalStatus {
     fn drop(&mut self) {

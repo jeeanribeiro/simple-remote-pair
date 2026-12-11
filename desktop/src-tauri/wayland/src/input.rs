@@ -158,6 +158,7 @@ impl ControlContext {
 
 enum GrantCommand {
     Input(Input),
+    ReleaseHeld,
     Renew,
 }
 
@@ -173,6 +174,11 @@ pub struct ControlGrant {
 impl ControlGrant {
     pub fn input(&self, event: Input) -> Result<(), InputError> {
         self.send(GrantCommand::Input(event))
+    }
+
+    /// Release held controls after the guest's input surface loses focus.
+    pub fn release_inputs(&self) -> Result<(), InputError> {
+        self.send(GrantCommand::ReleaseHeld)
     }
 
     /// The locally approved host connection must renew at intervals shorter
@@ -259,22 +265,30 @@ impl Writer {
             if Instant::now() >= deadline {
                 break Ok(());
             }
-            match command {
-                None => break Ok(()),
-                Some(GrantCommand::Renew) => deadline = Instant::now() + GRANT_TTL,
-                Some(GrantCommand::Input(input)) => {
-                    let result = tokio::select! {
-                        biased;
-                        _ = &mut revoked => break Ok(()),
-                        _ = sleep_until(deadline) => break Ok(()),
-                        command = timeout(REQUEST_TIMEOUT, self.dispatch(input)) => command,
-                    };
-                    match result {
-                        Ok(Ok(())) => {}
-                        Ok(Err(error)) => break Err(error),
-                        Err(_) => break Err(InputError::RequestTimeout),
+            let Some(command) = command else { break Ok(()) };
+            if matches!(command, GrantCommand::Renew) {
+                deadline = Instant::now() + GRANT_TTL;
+                continue;
+            }
+            let action = async {
+                match command {
+                    GrantCommand::Input(input) => self.dispatch(input).await,
+                    GrantCommand::ReleaseHeld => {
+                        self.release_all().await.map_err(InputError::Portal)
                     }
+                    GrantCommand::Renew => Ok(()),
                 }
+            };
+            let result = tokio::select! {
+                biased;
+                _ = &mut revoked => break Ok(()),
+                _ = sleep_until(deadline) => break Ok(()),
+                command = timeout(REQUEST_TIMEOUT, action) => command,
+            };
+            match result {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => break Err(error),
+                Err(_) => break Err(InputError::RequestTimeout),
             }
         };
         incoming.close();
@@ -393,11 +407,13 @@ impl Writer {
     }
 
     async fn release_all(&mut self) -> ashpd::Result<()> {
-        for button in std::mem::take(&mut self.buttons) {
+        while let Some(button) = self.buttons.iter().next().copied() {
             self.button(button, false).await?;
+            self.buttons.remove(&button);
         }
-        for key in std::mem::take(&mut self.keys) {
+        while let Some(key) = self.keys.iter().next().copied() {
             self.key(key, false).await?;
+            self.keys.remove(&key);
         }
         Ok(())
     }

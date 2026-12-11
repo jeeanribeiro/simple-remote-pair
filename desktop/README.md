@@ -1,16 +1,13 @@
-# Simple Remote Pair — desktop app
+# ScreenInvite desktop
 
-A native desktop build of simple-remote-pair, packaged with [Tauri](https://tauri.app).
-Download an installer from the [latest release](https://github.com/jeeanribeiro/simple-remote-pair/releases/latest) — Windows (`.exe`), macOS (`.dmg`, Intel & Apple Silicon), or Linux (`.AppImage`, `.deb`).
+A native desktop app packaged with [Tauri](https://tauri.app). The [releases page](https://github.com/jeeanribeiro/simple-remote-pair/releases) lists published Windows, macOS, and Linux installers.
 
 ## Why a desktop app
 
-The `npx simple-remote-pair` CLI needs Node.js installed. The desktop app is a
-single ~10 MB installer with **no runtime dependencies** — double-click, share
-your screen, hand out the code. Under the hood it runs the *same* web client and
-speaks the *same* WebSocket protocol as the CLI; the only difference is the
-server: a native Rust reimplementation (axum + [`enigo`](https://github.com/enigo-rs/enigo)
-for input injection) instead of Node + robotjs.
+The desktop package embeds the web client and runs its local service in Rust
+using Axum and [Enigo](https://github.com/enigo-rs/enigo). It uses the operating
+system's webview. In the online beta you can grant a guest control separately
+after approving their one-time invitation.
 
 ```
              ┌─────────────────── desktop app (one binary) ──────────────────┐
@@ -26,7 +23,7 @@ code point somewhere guests can actually open.
 
 ## Building from source
 
-Prerequisites: [Rust](https://rustup.rs), Node.js 20.19+, and the
+Prerequisites include [Rust](https://rustup.rs), Node.js 22+, and the
 [Tauri system dependencies](https://tauri.app/start/prerequisites/) for your OS.
 
 ```sh
@@ -38,6 +35,22 @@ npm run desktop:build    # produce installers in desktop/src-tauri/target/releas
 
 Both scripts build the web client first (into `dist/client`), which the Rust
 binary embeds at compile time via `rust-embed`.
+
+## Experimental Wayland build
+
+Install the PipeWire and portal prerequisites in the [Wayland backend](src-tauri/wayland/README.md).
+On a Linux system running Wayland:
+
+```sh
+npm run desktop:dev -- --features wayland-experimental
+```
+
+Under **Share over the internet**, select **Use the experimental Wayland
+capture and control**. Pick a display in the compositor portal, approve your
+guest, then use **Allow control** if the portal grants pointer and keyboard
+access. Frames and commands remain bound to the selected capture. The backend
+and browser transport have synthetic integration tests. Validation with a real
+GNOME or KDE compositor is pending, and regular builds use view-only Wayland.
 
 ## Layout
 

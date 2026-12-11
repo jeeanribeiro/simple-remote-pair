@@ -6,13 +6,18 @@ publish = false
 
 [features]
 native-capture = ["dep:pipewire", "dep:xkeysym"]
+localhost-bridge = ["native-capture", "dep:axum", "dep:serde", "dep:serde_json"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.14.3", features = ["remote_desktop", "screencast"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"], optional = true }
 futures-util = "0.3"
 pipewire = { version = "0.10.1", optional = true, features = ["v1_0_0"] }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 xkeysym = { version = "0.2", optional = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
+tokio-tungstenite = "0.29"
 zbus = { version = "6.6", default-features = false, features = ["tokio"] }
