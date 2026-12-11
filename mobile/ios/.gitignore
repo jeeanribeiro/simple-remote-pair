@@ -1,0 +1,4 @@
+.xcodegen/
+*.xcodeproj/
+DerivedData/
+build/
