@@ -49,6 +49,8 @@ the publisher's account has no monthly hosting bill from those components,
 subject to the provider's Free quotas and availability.
 Some cross-network sessions will need a private VPN or an operator-provided
 relay. The existing LAN mode is still available from the home screen.
+The [Coturn helper](ops/turn/) sets up an existing host and issues temporary
+relay credentials without connecting a billing account.
 
 See [SECURITY.md](SECURITY.md) for the boundaries of the online beta.
 
