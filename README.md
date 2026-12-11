@@ -172,6 +172,12 @@ npm run lint:fix     # Biome, auto-fix
 
 The stack uses TypeScript, Vite, the browser's `RTCPeerConnection`, and a small validated JSON protocol shared between the client and server. The LAN CLI runtime depends on `ws`, `sirv`, and `uqr`, with optional `@hurdlegroup/robotjs` for local input. The Worker CLI requires Node 22 or newer. If the local Workers runtime fails on Windows, run it in WSL or set `SCREENINVITE_TEST_ORIGIN` to a live test deployment URL.
 
+To test relay fallback with a TURN fixture you operate, run `npm run test:online`
+with `SCREENINVITE_TEST_TURN`, `SCREENINVITE_TEST_TURN_USERNAME`, and
+`SCREENINVITE_TEST_TURN_PASSWORD` set to the fixture URL and disposable
+credentials. The test forces the first ICE attempt to fail and checks that
+video reaches the guest over the relay.
+
 Project layout:
 
 ```

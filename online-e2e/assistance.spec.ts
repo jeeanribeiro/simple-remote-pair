@@ -5,6 +5,7 @@ test('an unexpected guest is admitted separately from control over a direct conn
   baseURL,
 }) => {
   if (!baseURL) throw new Error('Missing Worker address');
+  const hostOrigin = process.env.SCREENINVITE_TEST_HOST_ORIGIN || baseURL;
   const hostContext = await browser.newContext();
   await hostContext.addInitScript(() => {
     Object.defineProperty(window, '__screenInviteDesktopToken__', { value: 'test-native-bridge' });
@@ -67,7 +68,7 @@ test('an unexpected guest is admitted separately from control over a direct conn
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
   try {
-    await host.goto('/#/online');
+    await host.goto(new URL('/#/online', hostOrigin).href);
     await host.getByLabel('ScreenInvite service').fill(baseURL);
     await host.getByRole('button', { name: 'Share screen and create link' }).click();
     const invite = host.getByLabel('Guest invitation link');
@@ -89,14 +90,14 @@ test('an unexpected guest is admitted separately from control over a direct conn
       .toBeGreaterThan(0);
     await expect(host.getByText('Direct', { exact: true })).toBeVisible();
     expect(nativeMessages.some((message) => message.enabled)).toBe(false);
-    if (new URL(baseURL).protocol === 'http:') {
+    if (new URL(hostOrigin).protocol === 'http:') {
       await host.getByLabel('I shared my entire primary monitor').check();
       await host.getByRole('button', { name: 'Allow control' }).click();
       await expect
         .poll(() => nativeMessages.some((message) => message.t === 'control' && message.enabled))
         .toBe(true);
       await guest.getByRole('button', { name: 'Take control' }).click();
-      await guest.getByLabel('Remote screen', { exact: true }).click();
+      await guest.getByLabel(/press escape to release control/i).click();
       await expect.poll(() => nativeMessages.some((message) => message.t === 'input')).toBe(true);
       await host.getByRole('button', { name: 'Pause control' }).click();
       await expect

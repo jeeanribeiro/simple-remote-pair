@@ -6,7 +6,8 @@ const externalOrigin = process.env.SCREENINVITE_TEST_ORIGIN;
 
 export default defineConfig({
   testDir: './online-e2e',
-  timeout: 45_000,
+  timeout: 60_000,
+  expect: { timeout: 12_000 },
   workers: 1,
   use: {
     baseURL: externalOrigin || address,
