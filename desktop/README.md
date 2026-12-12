@@ -51,6 +51,8 @@ guest, then use **Allow control** if the portal grants pointer and keyboard
 access. Frames and commands remain bound to the selected capture. The backend
 and browser transport have synthetic integration tests. Validation with a real
 GNOME or KDE compositor is pending, and regular builds use view-only Wayland.
+The Linux amd64 beta package is built on Ubuntu 24.04 with glibc 2.39 and
+requires PipeWire 1.0 or newer, GTK 3, and WebKitGTK 4.1.
 
 ## Layout
 

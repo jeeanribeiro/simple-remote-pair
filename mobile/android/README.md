@@ -34,4 +34,8 @@ Gestures are optional and limited to supported Android screens. The service rece
 
 Assisted typing does not read the current field, send shortcuts or submit forms. Password fields, other editors Android marks as sensitive, and protected system apps are excluded. Some editors may restart their input connection while you type and will need a fresh approval.
 
+When testing control with Android UI automation, connect `UiAutomation` with
+[`FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`](https://developer.android.com/reference/android/app/UiAutomation#FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+so the test leaves the assistive service and the host's consent in effect.
+
 The Worker forwards authenticated, encrypted WebRTC signaling. The invitation’s independent encryption key is carried in the URL fragment and stays out of Worker requests. The Android host tries STUN with WebRTC first. The optional TURN credentials travel inside encrypted signaling if a relay attempt becomes necessary. The screen travels over the WebRTC media connection.
