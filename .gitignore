@@ -3,5 +3,6 @@ dist/
 coverage/
 playwright-report/
 test-results/
+.wrangler/
 *.local
 .DS_Store

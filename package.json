@@ -45,6 +45,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:online": "npm run build:client && playwright test -c playwright.online.config.ts",
+    "deploy:online": "npm run build:client && wrangler deploy",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
     "desktop:dev": "cd desktop && tauri dev",
     "desktop:build": "cd desktop && tauri build"
@@ -65,6 +67,7 @@
     "@types/ws": "^8.18.1",
     "typescript": "^7.0.2",
     "vite": "^8.1.5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "wrangler": "^4.172.1"
   }
 }

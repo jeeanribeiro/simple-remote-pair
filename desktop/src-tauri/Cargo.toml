@@ -8,6 +8,9 @@ repository = "https://github.com/jeeanribeiro/simple-remote-pair"
 edition = "2021"
 rust-version = "1.77"
 
+[features]
+wayland-experimental = ["dep:screeninvite-wayland"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -23,6 +26,9 @@ mime_guess = "2"
 enigo = "0.6"
 local-ip-address = "0.6"
 futures-util = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+screeninvite-wayland = { path = "wayland", optional = true, features = ["localhost-bridge"] }
 
 [profile.release]
 codegen-units = 1

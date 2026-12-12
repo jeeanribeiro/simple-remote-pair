@@ -8,5 +8,13 @@
     "types": ["vite/client", "node"],
     "noEmit": true
   },
-  "include": ["src", "e2e", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "online-e2e",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "playwright.online.config.ts"
+  ]
 }

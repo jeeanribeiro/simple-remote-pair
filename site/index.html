@@ -4,15 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <title>simple remote pair — self-hosted screen sharing with remote control</title>
+    <title>ScreenInvite — remote assistance by invitation</title>
     <meta
       name="description"
-      content="Self-hosted pair programming: stream your screen over WebRTC and hand mouse & keyboard to guests on your LAN or VPN. No cloud, no accounts."
+      content="Free, open-source remote assistance. Share your screen with a private link and decide when to hand over control."
     />
-    <meta property="og:title" content="simple remote pair" />
+    <meta property="og:title" content="ScreenInvite" />
     <meta
       property="og:description"
-      content="Self-hosted pair programming: screen sharing over WebRTC with remote mouse & keyboard. No cloud, no accounts."
+      content="Share your screen with someone you trust. A private invitation, a direct connection when available, and control you can pause."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://jeeanribeiro.github.io/simple-remote-pair/" />
@@ -72,7 +72,7 @@
         padding: 1rem 1.6rem;
         font-family: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
         font-size: 1.15rem;
-        user-select: all;
+        text-decoration: none;
       }
       .cta::before { content: '$ '; color: var(--accent); }
       .links { margin-top: 1.4rem; display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; }
@@ -116,82 +116,70 @@
   <body>
     <div class="wrap">
       <header class="hero">
-        <h1 class="wordmark">simple remote pair</h1>
+        <h1 class="wordmark">ScreenInvite</h1>
         <p class="tagline">
-          Self-hosted pair programming: stream your screen over WebRTC and hand mouse &amp; keyboard
-          to guests on your LAN or VPN. No cloud, no accounts.
+          Help someone on their computer with a private link. They choose what to share and when you can take control.
         </p>
-        <div class="cta">npx simple-remote-pair</div>
+        <a class="cta" href="https://github.com/jeeanribeiro/simple-remote-pair/tree/screeninvite/assisted-sessions#screeninvite-online-beta">Explore the online beta</a>
         <p class="links">
           <a href="https://github.com/jeeanribeiro/simple-remote-pair">GitHub</a>
-          <a href="https://www.npmjs.com/package/simple-remote-pair">npm</a>
-          <a href="https://github.com/jeeanribeiro/simple-remote-pair#security-model">Security model</a>
+          <a href="https://github.com/jeeanribeiro/simple-remote-pair/tree/screeninvite/assisted-sessions#platform-status">Platform support</a>
+          <a href="https://github.com/jeeanribeiro/simple-remote-pair/blob/screeninvite/assisted-sessions/SECURITY.md">Security model</a>
         </p>
       </header>
 
       <figure>
-        <img class="shot" src="assets/guest.png" alt="Guest view of a live session: remote screen with control available, resolution and latency stats in the toolbar" />
-        <figcaption>The guest view — click to take control, double-Esc to hand it back.</figcaption>
+        <img class="shot" src="assets/online-guest.png" alt="ScreenInvite showing a shared screen in a browser with a direct connection and a Take control button" width="1200" height="730" />
+        <figcaption>A guest opens the invitation in a browser.</figcaption>
       </figure>
 
       <section>
-        <h2>Three steps to pairing</h2>
+        <h2>Start an assistance session</h2>
         <div class="steps">
           <div class="step">
-            <h3>Run the server</h3>
-            <p><code>npx simple-remote-pair</code> on the machine to share. It prints LAN URLs and a QR code.</p>
+            <h3>Share your screen</h3>
+            <p>Choose what you want to show. ScreenInvite creates a link and a QR code for one guest.</p>
           </div>
           <div class="step">
-            <h3>Start hosting</h3>
-            <p>Open the URL, click <em>Start hosting</em>, share your screen and the 6-character code.</p>
+            <h3>Approve the guest</h3>
+            <p>Your guest opens the link in a browser and asks to join. They can see your screen after you let them in.</p>
           </div>
           <div class="step">
-            <h3>Guests join &amp; drive</h3>
-            <p>Any modern browser, nothing to install. You decide who can control, pause anyone, anytime.</p>
+            <h3>Grant control when you need it</h3>
+            <p>In the desktop app, supported screen setups let you grant, pause, or revoke mouse and keyboard control.</p>
           </div>
         </div>
       </section>
 
       <section>
-        <h2>Why it's nice</h2>
+        <h2>Connections and privacy</h2>
         <div class="grid">
           <div class="card">
-            <h3>Peer-to-peer video</h3>
-            <p>The screen stream is WebRTC, browser to browser. The server only relays the handshake and input — your pixels never transit a third party.</p>
+            <h3>Direct when possible</h3>
+            <p>WebRTC tries a direct connection first. Your own TURN relay can help when the network blocks that path.</p>
           </div>
           <div class="card">
-            <h3>Control you can trust</h3>
-            <p>Session codes gate everything. Per-guest control toggles, pause-all, kick — and every held key is released the moment a guest drops.</p>
+            <h3>Control stays with the host</h3>
+            <p>Every guest needs approval. Control starts off and can be revoked whenever the host wants.</p>
           </div>
           <div class="card">
-            <h3>Zero build-tool pain</h3>
-            <p>Input injection uses prebuilt native binaries. If they're unavailable, the server degrades to view-only instead of failing to install.</p>
+            <h3>Request help again</h3>
+            <p>Save a device in your browser and send a request when its host makes it available for assistance.</p>
           </div>
           <div class="card">
-            <h3>Fast and tiny</h3>
-            <p>The client JS is ~10 kB gzipped. Three runtime dependencies. Input is coalesced and rate-limited for a mouse that feels local.</p>
+            <h3>Join from a phone</h3>
+            <p>Use the guest view with touch gestures, a trackpad mode, and zoom. Support depends on the browser and platform.</p>
           </div>
           <div class="card">
-            <h3>Accessible</h3>
-            <p>Keyboard operable, visible focus, live announcements, reduced-motion aware — and an explicit take/release model, so no keyboard traps.</p>
+            <h3>Short-lived invitations</h3>
+            <p>Private invitations expire in minutes. The signaling service keeps only the temporary room state it needs.</p>
           </div>
           <div class="card">
-            <h3>Tested end to end</h3>
-            <p>Real WebRTC streams and real WebSocket sessions under test: unit, integration and Playwright e2e suites run in CI on every push.</p>
+            <h3>LAN and VPN mode</h3>
+            <p>Use the original local mode on trusted networks with <code>npx simple-remote-pair</code>.</p>
           </div>
         </div>
-        <p class="note">
-          Built for trusted networks — an office LAN, your home network, or a VPN like Tailscale.
-          Not meant to face the public internet.
-        </p>
       </section>
-
-      <figure>
-        <img class="shot" src="assets/host.png" alt="Host view: session code, QR join link, screen preview and connected guest list with control toggles" />
-        <figcaption>The host view — invite with a code, QR or link; manage every guest.</figcaption>
-      </figure>
-
-      <section aria-hidden="true"></section>
     </div>
     <footer>
       MIT © <a href="https://jeanribeiro.dev">Jean Ribeiro</a> ·

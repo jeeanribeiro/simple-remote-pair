@@ -1,8 +1,8 @@
-<h1 align="center"><img src="docs/assets/logo.png" alt="simple remote pair" width="420"></h1>
+<h1 align="center">ScreenInvite</h1>
 
 <p align="center">
-  Self-hosted pair programming: stream your screen over WebRTC and hand mouse &amp; keyboard<br>
-  to guests on your LAN or VPN. <strong>No cloud, no accounts, no latency tax.</strong>
+  Share your screen and grant mouse &amp; keyboard control for a live assistance session.<br>
+  Invite a guest over the internet, or use the original LAN and VPN mode.
 </p>
 
 <p align="center">
@@ -17,6 +17,68 @@
 </p>
 
 ## How it works
+
+### ScreenInvite online beta
+
+The new browser invitation flow is available from **Share over the internet**.
+Start a session on the host, share the one-time link or QR, then approve the
+guest. Guests start as viewers. A trusted desktop app can also grant mouse and
+keyboard control after the host confirms they shared the full primary screen.
+
+1. Build the browser client with `npm run build:client`.
+2. Start the Worker locally with `npx wrangler dev`.
+3. Open the desktop host or the Worker page in a desktop browser. Enter the
+   Worker URL in **ScreenInvite service** and make an invitation. A regular
+   browser can host sharing with view-only guests. The Tauri app owns the
+   desktop control bridge.
+
+For an internet deployment, use an account on **Workers Free** and deploy
+with `npx wrangler login --device` followed by `npm run deploy:online`. Wrangler
+reads `wrangler.jsonc` and provisions the SQLite Durable Objects for rooms and
+device requests. Set
+`VITE_SCREENINVITE_ORIGIN` at build time to prefill your deployed service
+address. The Worker hosts the guest page and exchanges encrypted WebRTC
+negotiation data. The invite link expires after five minutes, accepts one
+guest, and a room ends when either participant leaves or after two hours.
+
+Connections try LAN and STUN candidates first. The host can optionally enter
+short-lived credentials for a TURN service they operate or have permission to
+use. The app only uses that relay after the direct attempt fails. A deployment
+that keeps Workers on the Free plan and excludes billable relay services from
+the publisher's account has no monthly hosting bill from those components,
+subject to the provider's Free quotas and availability.
+Some cross-network sessions will need a private VPN or an operator-provided
+relay. The existing LAN mode is still available from the home screen.
+The [Coturn helper](ops/turn/) sets up an existing host and issues temporary
+relay credentials without connecting a billing account.
+
+See [SECURITY.md](SECURITY.md) for the boundaries of the online beta.
+
+### My devices
+
+Open **My devices** on the host's internet sharing screen, make the device
+available, and share its private pairing link. The other person can name and
+save the device in their browser on the same ScreenInvite service. When the
+host is available, a saved device accepts one pending request for up to two
+minutes. Local approval and selection of a screen are required to send a new,
+one-time invitation. The session still starts in view-only mode.
+
+Availability stops when the host leaves the page or after 30 minutes.
+The host can replace the pairing link to revoke old copies. The desktop app
+keeps its host identity in app-local storage across launches. The web guest's
+list stays in the browser that saved it.
+
+## Platform status
+
+| Platform | Join from the browser | Share and allow control |
+| --- | --- | --- |
+| Windows | Chromium tested | Tauri desktop beta, single primary monitor |
+| macOS | Browser client available | Tauri desktop build, screen capture and Accessibility need device testing |
+| Linux | Browser client available | Tauri desktop build. X11 control needs device testing. [Wayland control](desktop/README.md#experimental-wayland-build) is opt-in and experimental |
+| Android | Chromium online and touch controls tested in emulation | [Native host preview](mobile/android/), device testing pending |
+| iOS | Browser client available, device testing pending | [Native view-only host preview](mobile/ios/) for iOS/iPadOS 27+, device testing pending |
+
+### Local LAN mode
 
 The host runs one small server on their machine. Everything else is a browser tab.
 
@@ -86,7 +148,7 @@ If the native robotjs module can't load on your platform, the server keeps worki
   <img src="docs/assets/host.png" alt="Host view: session code, QR join link, screen preview and guest list" width="720">
 </p>
 
-## Security model
+## LAN security model
 
 This is a **trusted-network tool** — think office LAN, home network, or a VPN like Tailscale/WireGuard. It is not designed to face the public internet.
 
@@ -122,10 +184,17 @@ The dev server plugin attaches the WebSocket hub to Vite's own HTTP server, so h
 npm run verify       # lint + typecheck + unit tests + build
 npm test             # vitest unit & integration tests
 npm run test:e2e     # Playwright: real browsers, real WebRTC, fake injector
+npm run test:online  # Playwright: real Worker signaling and WebRTC
 npm run lint:fix     # Biome, auto-fix
 ```
 
-The stack: TypeScript (strict) end to end, Vite for the client, plain `RTCPeerConnection` (no wrapper libs), `ws` + a small validated JSON protocol shared between client and server, Biome for lint/format, Vitest + Playwright for tests. The runtime dependency tree is three packages: `ws`, `sirv`, `uqr` — plus optional `@hurdlegroup/robotjs`. The client JS bundle is ~10 kB gzipped (~13 kB with CSS and HTML).
+The stack uses TypeScript, Vite, the browser's `RTCPeerConnection`, and a small validated JSON protocol shared between the client and server. The LAN CLI runtime depends on `ws`, `sirv`, and `uqr`, with optional `@hurdlegroup/robotjs` for local input. The Worker CLI requires Node 22 or newer. If the local Workers runtime fails on Windows, run it in WSL or set `SCREENINVITE_TEST_ORIGIN` to a live test deployment URL.
+
+To test relay fallback with a TURN fixture you operate, run `npm run test:online`
+with `SCREENINVITE_TEST_TURN`, `SCREENINVITE_TEST_TURN_USERNAME`, and
+`SCREENINVITE_TEST_TURN_PASSWORD` set to the fixture URL and disposable
+credentials. The test forces the first ICE attempt to fail and checks that
+video reaches the guest over the relay.
 
 Project layout:
 
@@ -135,7 +204,10 @@ src/server/     session hub, input injection, keymap, CLI, static serving
 src/client/     vanilla-TS views (home / host / guest), WebRTC, input capture
 tests/          unit + integration (real WebSockets against the hub)
 e2e/            Playwright: host↔guest flows over real WebRTC
+online-e2e/     Playwright: internet invitations and consent
+worker/         static browser assets and ephemeral signaling on Cloudflare
 desktop/        Tauri desktop app — native Rust server, same client & protocol
+mobile/         platform-native Android and iOS host previews
 ```
 
 ## Contributing

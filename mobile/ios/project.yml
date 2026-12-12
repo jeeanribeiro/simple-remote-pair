@@ -1,0 +1,55 @@
+name: ScreenInvite
+options:
+  deploymentTarget:
+    iOS: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SCREENINVITE_BUNDLE_ID: dev.jeanribeiro.screeninvite
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    exactVersion: "158.0.0"
+targets:
+  ScreenInvite:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    info:
+      path: Configuration/App-Info.plist
+      properties:
+        NSLocalNetworkUsageDescription: ScreenInvite connects directly to your invited guest on the same network when available.
+        NSScreenCaptureUsageDescription: ScreenInvite shares your display with an invited viewer after you allow them.
+        UIBackgroundModes:
+          - screen-capture
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SCREENINVITE_BUNDLE_ID)
+    dependencies:
+      - package: WebRTC
+        product: WebRTC
+        embed: true
+  ScreenInviteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - Shared
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(SCREENINVITE_BUNDLE_ID).tests
+schemes:
+  ScreenInvite:
+    build:
+      targets:
+        ScreenInvite: all
+    test:
+      targets:
+        - ScreenInviteTests

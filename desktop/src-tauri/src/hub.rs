@@ -5,13 +5,13 @@
 //! is synchronous and short (outgoing frames are pushed into unbounded channels
 //! without awaiting), so the lock is never held across an await point.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use rand::Rng;
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::injector::{InjectCmd, Injector};
+use crate::injector::{HeldInputs, Injector};
 use crate::protocol::{
     sanitize_guest_name, ClientMessage, GuestInfo, InputEvent, ServerMessage,
     SESSION_CODE_ALPHABET, SESSION_CODE_LENGTH,
@@ -35,9 +35,7 @@ pub struct Outcome {
 struct Guest {
     control: bool,
     conn: ConnId,
-    pressed_keys: HashSet<String>,
-    pressed_buttons: HashSet<u8>,
-    wheel_remainder: (f64, f64),
+    held: HeldInputs,
 }
 
 struct Session {
@@ -58,6 +56,7 @@ pub struct Hub {
     sessions: HashMap<String, Session>,
     failed_joins: HashMap<ConnId, u32>,
     injector: Injector,
+    online_control: bool,
 }
 
 impl Hub {
@@ -68,11 +67,31 @@ impl Hub {
             sessions: HashMap::new(),
             failed_joins: HashMap::new(),
             injector,
+            online_control: false,
         }
     }
 
     fn injection_available(&self) -> bool {
         self.injector.available()
+    }
+
+    pub(crate) fn set_online_control(&mut self, active: bool) {
+        if self.online_control == active {
+            return;
+        }
+        self.online_control = active;
+        let mut notify = Vec::new();
+        for session in self.sessions.values_mut() {
+            for guest in session.guests.values_mut() {
+                if active {
+                    guest.held.release(&self.injector);
+                }
+                notify.push((guest.conn, guest.control, session.paused || active));
+            }
+        }
+        for (guest, control, paused) in notify {
+            self.send(guest, &ServerMessage::ControlChanged { control, paused });
+        }
     }
 
     pub fn add_connection(&mut self, conn: ConnId, sender: UnboundedSender<String>) {
@@ -168,6 +187,7 @@ impl Hub {
         }
         let code = code.to_uppercase();
         let injection = self.injection_available();
+        let online_control = self.online_control;
         let Some(session) = self.sessions.get_mut(&code) else {
             self.send(
                 conn,
@@ -194,13 +214,11 @@ impl Hub {
             Guest {
                 control: true,
                 conn,
-                pressed_keys: HashSet::new(),
-                pressed_buttons: HashSet::new(),
-                wheel_remainder: (0.0, 0.0),
+                held: HeldInputs::default(),
             },
         );
         let host = session.host;
-        let paused = session.paused;
+        let paused = session.paused || online_control;
         self.roles.insert(
             conn,
             Role::Guest {
@@ -293,7 +311,7 @@ impl Hub {
             return Outcome::default();
         };
         let (code, guest_id) = (code.clone(), guest_id.clone());
-        if !self.injection_available() {
+        if self.online_control || !self.injection_available() {
             return Outcome::default();
         }
         let Some(session) = self.sessions.get_mut(&code) else {
@@ -309,61 +327,8 @@ impl Hub {
             return Outcome::default();
         }
 
-        match ev {
-            InputEvent::Move { x, y } => self.injector.send(InjectCmd::Move { x, y }),
-            InputEvent::Down { x, y, button } => {
-                self.injector.send(InjectCmd::Move { x, y });
-                self.injector.send(InjectCmd::Button { button, down: true });
-                guest.pressed_buttons.insert(button);
-            }
-            InputEvent::Up { button } => {
-                self.injector.send(InjectCmd::Button {
-                    button,
-                    down: false,
-                });
-                guest.pressed_buttons.remove(&button);
-            }
-            InputEvent::Wheel { dx, dy } => {
-                let (rx, ry) = &mut guest.wheel_remainder;
-                *rx += dx.clamp(-25.0, 25.0);
-                *ry += dy.clamp(-25.0, 25.0);
-                let nx = rx.trunc();
-                let ny = ry.trunc();
-                if nx != 0.0 || ny != 0.0 {
-                    *rx -= nx;
-                    *ry -= ny;
-                    self.injector.send(InjectCmd::Scroll {
-                        dx: nx as i32,
-                        dy: ny as i32,
-                    });
-                }
-            }
-            InputEvent::Key { key, down } => {
-                self.injector.send(InjectCmd::Key {
-                    key: key.clone(),
-                    down,
-                });
-                if down {
-                    guest.pressed_keys.insert(key);
-                } else {
-                    guest.pressed_keys.remove(&key);
-                }
-            }
-        }
+        guest.held.forward(&self.injector, ev);
         Outcome::default()
-    }
-
-    /// Release everything a guest is holding so keys never stick on the host.
-    fn release_inputs(injector: &Injector, guest: &mut Guest) {
-        for key in guest.pressed_keys.drain() {
-            injector.send(InjectCmd::Key { key, down: false });
-        }
-        for button in guest.pressed_buttons.drain() {
-            injector.send(InjectCmd::Button {
-                button,
-                down: false,
-            });
-        }
     }
 
     fn require_host_code(&self, conn: ConnId) -> Option<String> {
@@ -384,17 +349,18 @@ impl Hub {
             return Outcome::default();
         };
         let injector = self.injector.clone();
+        let online_control = self.online_control;
         let (guest_conn, paused) = {
             let Some(session) = self.sessions.get_mut(&code) else {
                 return Outcome::default();
             };
-            let paused = session.paused;
+            let paused = session.paused || online_control;
             let Some(guest) = session.guests.get_mut(guest_id) else {
                 return Outcome::default();
             };
             guest.control = control;
             if !control {
-                Self::release_inputs(&injector, guest);
+                guest.held.release(&injector);
             }
             (guest.conn, paused)
         };
@@ -410,12 +376,13 @@ impl Hub {
             return Outcome::default();
         };
         let injector = self.injector.clone();
+        let effective_paused = paused || self.online_control;
         let mut notify: Vec<(ConnId, bool)> = Vec::new();
         if let Some(session) = self.sessions.get_mut(&code) {
             session.paused = paused;
             for guest in session.guests.values_mut() {
                 if paused {
-                    Self::release_inputs(&injector, guest);
+                    guest.held.release(&injector);
                 }
                 notify.push((guest.conn, guest.control));
             }
@@ -423,7 +390,10 @@ impl Hub {
         for (guest_conn, control) in notify {
             self.send(
                 guest_conn,
-                &ServerMessage::ControlChanged { control, paused },
+                &ServerMessage::ControlChanged {
+                    control,
+                    paused: effective_paused,
+                },
             );
         }
         Outcome::default()
@@ -443,7 +413,7 @@ impl Hub {
             let Some(mut guest) = session.guests.remove(guest_id) else {
                 return Outcome::default();
             };
-            Self::release_inputs(&injector, &mut guest);
+            guest.held.release(&injector);
             (guest.conn, session.host)
         };
         self.roles.remove(&guest_conn);
@@ -473,7 +443,7 @@ impl Hub {
             Role::Host { code } => {
                 if let Some(mut session) = self.sessions.remove(&code) {
                     for guest in session.guests.values_mut() {
-                        Self::release_inputs(&injector, guest);
+                        guest.held.release(&injector);
                         self.roles.remove(&guest.conn);
                         self.send(guest.conn, &ServerMessage::SessionEnded);
                         if let Some(tx) = self.senders.get(&guest.conn) {
@@ -485,7 +455,7 @@ impl Hub {
             Role::Guest { code, guest_id } => {
                 if let Some(session) = self.sessions.get_mut(&code) {
                     if let Some(mut guest) = session.guests.remove(&guest_id) {
-                        Self::release_inputs(&injector, &mut guest);
+                        guest.held.release(&injector);
                     }
                     let host = session.host;
                     self.send(host, &ServerMessage::GuestDisconnected { guest_id });
