@@ -23,7 +23,7 @@ code point somewhere guests can actually open.
 
 ## Building from source
 
-Prerequisites include [Rust](https://rustup.rs), Node.js 22+, and the
+Prerequisites include [Rust](https://rustup.rs), Node.js 20.19+, and the
 [Tauri system dependencies](https://tauri.app/start/prerequisites/) for your OS.
 
 ```sh

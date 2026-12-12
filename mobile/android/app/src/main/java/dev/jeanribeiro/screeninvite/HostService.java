@@ -201,7 +201,8 @@ public final class HostService extends Service {
         PendingIntent pause = PendingIntent.getService(this, 2, new Intent(this, HostService.class).setAction(PAUSE), pendingFlags);
         Notification.Builder notice = new Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle(controlEnabled() ? "Screen sharing and remote gestures active" : "Screen sharing active")
+            .setContentTitle(ScreenInviteKeyboard.typingAllowed() ? "Screen sharing and assisted typing active"
+                : controlEnabled() ? "Screen sharing and remote gestures active" : "Screen sharing active")
             .setContentText(status)
             .setContentIntent(open)
             .setDeleteIntent(stop)
@@ -239,13 +240,18 @@ public final class HostService extends Service {
         return notifications.areNotificationsEnabled() && channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
-    void input(JSONObject event) {
+    void input(JSONObject event, long keyboardGeneration) {
+        if (!controlEnabled() || !gesturesReady() || keyboardGeneration != ScreenInviteKeyboard.generation()) return;
+        if ("key".equals(event.optString("k"))) {
+            ScreenInviteKeyboard.input(event);
+            return;
+        }
         Gestures gestures = Gestures.active;
-        if (controlEnabled() && gesturesReady() && gestures != null) gestures.input(event, displayBounds());
+        if (!ScreenInviteKeyboard.visible() && gestures != null) gestures.input(event, displayBounds());
     }
 
     String controlStatus() {
-        if (controlEnabled()) return "Gestures allowed. You can pause control from the notification.";
+        if (controlEnabled()) return "Gestures allowed. For typing, select the ScreenInvite keyboard and allow typing in the focused field.";
         if (settings == null || !settings.assist()) return "View-only session.";
         if (Gestures.active == null) return "View-only. Enable ScreenInvite assisted gestures in Android Accessibility settings before granting control.";
         if (!projectionMatchesDisplay) return "View-only. Android has not confirmed an entire-screen capture.";

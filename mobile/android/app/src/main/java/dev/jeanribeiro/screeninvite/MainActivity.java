@@ -83,6 +83,7 @@ public final class MainActivity extends Activity {
         setup.addView(assist);
         label(setup, "View-only sharing lets you choose a single app where Android supports it. For gestures, Android must share the entire default screen and you must approve control after the guest connects.");
         button(setup, "Android accessibility settings", () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        button(setup, "Android keyboard settings", () -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
 
         LinearLayout relayFields = stack();
         relayFields.setVisibility(View.GONE);

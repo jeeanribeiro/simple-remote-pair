@@ -24,6 +24,14 @@ Set `-PscreenInviteOrigin=https://your-service.example` at build time to prefill
 3. Screen sharing starts in view-only mode. For optional taps, drags and scroll gestures, enable **ScreenInvite assisted gestures** in Android Accessibility settings and select the entire-screen option before starting. Once connected, tap **Allow gestures** and switch to the app you want help with.
 4. Tap **Pause control** or **End session** from the ongoing notification. You can also end screen sharing from Android’s own screen-sharing controls. Locking the device or removing ScreenInvite from Recents ends the session. A new session requires fresh permission and approval.
 
-Gestures are optional and limited to supported Android screens. The service receives the foreground app’s package name to avoid sending gestures to ScreenInvite and common Android settings or permission surfaces. It does not read the screen’s accessibility tree, capture keystrokes or accept remote typing. Accessibility settings are local, and the host can leave the service disabled for view-only use. Some devices restrict enabling Accessibility services on sideloaded apps.
+Gestures are optional and limited to supported Android screens. The service receives the foreground app’s package name to avoid sending gestures to ScreenInvite and common Android settings or permission surfaces. It does not read the screen’s accessibility tree. Accessibility settings are local, and the host can leave the service disabled for view-only use. Some devices restrict enabling Accessibility services on sideloaded apps.
+
+## Allow typing in one field
+
+1. Use **Android keyboard settings** to enable **ScreenInvite assisted typing**. With an active gesture grant, focus an ordinary text field and use Android’s keyboard picker to select it.
+2. On the phone, tap **Allow typing in this field**. The guest can type plain characters and Backspace. Gesture input pauses while the ScreenInvite keyboard is visible so the guest cannot operate that permission panel.
+3. Use **Pause typing** or **Hide keyboard** to end text permission. **Switch keyboard** also pauses remote control and opens Android’s keyboard picker so you can return to your usual keyboard. Changing fields, hiding the keyboard, or ending or pausing the session revokes typing.
+
+Assisted typing does not read the current field, send shortcuts or submit forms. Password fields, other editors Android marks as sensitive, and protected system apps are excluded. Some editors may restart their input connection while you type and will need a fresh approval.
 
 The Worker forwards authenticated, encrypted WebRTC signaling. The invitation’s independent encryption key is carried in the URL fragment and stays out of Worker requests. The Android host tries STUN with WebRTC first. The optional TURN credentials travel inside encrypted signaling if a relay attempt becomes necessary. The screen travels over the WebRTC media connection.

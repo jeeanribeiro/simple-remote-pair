@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -35,6 +36,8 @@ final class HostSession {
     private static final long CONNECT_TIMEOUT = 8_000;
     private static final long DISCONNECT_TIMEOUT = 3_000;
     private static final int MAX_ATTEMPTS = 6;
+    // The browser text form sends up to 24 characters, including modifier keyframes.
+    private static final int MAX_PENDING_INPUTS = 128;
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .followRedirects(false)
@@ -229,7 +232,7 @@ final class HostSession {
 
     void grant(boolean enabled) {
         boolean allowed = enabled && canGrant();
-        if (!allowed && Gestures.active != null) Gestures.active.release();
+        if (!allowed) releaseInput();
         if (controlling == allowed) return;
         inputGeneration++;
         controlling = allowed;
@@ -238,6 +241,11 @@ final class HostSession {
             current.channel.send(new DataChannel.Buffer(ByteBuffer.wrap(bytes), false));
         }
         host.refreshNotice();
+    }
+
+    private void releaseInput() {
+        if (Gestures.active != null) Gestures.active.release();
+        ScreenInviteKeyboard.revokeRemote();
     }
 
     void close() {
@@ -272,6 +280,7 @@ final class HostSession {
         private final List<IceCandidate> local = new ArrayList<>();
         private final List<IceCandidate> remote = new ArrayList<>();
         private final AtomicInteger queuedInputs = new AtomicInteger();
+        private final AtomicBoolean releaseQueued = new AtomicBoolean();
         private PeerConnection peer;
         private DataChannel channel;
         private boolean announced;
@@ -390,25 +399,36 @@ final class HostSession {
 
         @Override public void onMessage(DataChannel.Buffer message) {
             long generation = inputGeneration;
+            long keyboardGeneration = ScreenInviteKeyboard.generation();
             if (!controlling || message.binary || message.data.remaining() > 1024) return;
-            if (queuedInputs.getAndIncrement() >= 32) {
+            byte[] bytes = new byte[message.data.remaining()];
+            message.data.get(bytes);
+            JSONObject frame;
+            try { frame = new JSONObject(new String(bytes, StandardCharsets.UTF_8)); }
+            catch (JSONException ignored) { return; }
+            String type = frame.optString("t");
+            if ("release".equals(type)) {
+                if (releaseQueued.compareAndSet(false, true)) main.post(() -> {
+                    releaseQueued.set(false);
+                    if (acceptsInput(generation)) releaseInput();
+                });
+                return;
+            }
+            if (!"input".equals(type)) return;
+            JSONObject event = frame.optJSONObject("ev");
+            if (event == null) return;
+            if (queuedInputs.getAndIncrement() >= MAX_PENDING_INPUTS) {
                 queuedInputs.decrementAndGet();
                 return;
             }
-            byte[] bytes = new byte[message.data.remaining()];
-            message.data.get(bytes);
             main.post(() -> {
                 queuedInputs.decrementAndGet();
-                if (closed || current != this || generation != inputGeneration || !controlling || !canGrant()) return;
-                try {
-                    JSONObject frame = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
-                    switch (frame.optString("t")) {
-                        case "release" -> { if (Gestures.active != null) Gestures.active.release(); }
-                        case "input" -> host.input(frame.getJSONObject("ev"));
-                        default -> { }
-                    }
-                } catch (JSONException ignored) { }
+                if (acceptsInput(generation)) host.input(event, keyboardGeneration);
             });
+        }
+
+        private boolean acceptsInput(long generation) {
+            return !closed && current == this && generation == inputGeneration && controlling && canGrant();
         }
 
         private void post(Runnable action) {
